@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Detect | Local Panel</title>
+<style>
+  :root {
+    --accent: rgb(35, 238, 117);
+    --accent-rgb: 35, 238, 117;
+    --accent-soft: rgba(var(--accent-rgb),0.10);
+    --accent-glow: rgba(var(--accent-rgb),0.22);
+    --bg: #090b0a;
+    --bg-soft: #0f1211;
+    --bg-card: #121614;
+    --line: #1d2220;
+    --line-strong: #2a322f;
+    --fg: #edf2ef;
+    --fg-dim: #9aa59f;
+    --fg-mute: #66706b;
+    --danger: #f4525c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--fg);
+    font-family: 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+    font-size: 13px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    user-select: none; -webkit-user-select: none;
+    cursor: default;
+  }
+  body::before {
+    content: ''; position: fixed; inset: -30% -15% auto auto;
+    width: 420px; height: 420px;
+    background: radial-gradient(circle, rgba(var(--accent-rgb), 0.05) 0%, transparent 65%);
+    pointer-events: none;
+  }
+
+  .topbar {
+    position: relative; z-index: 5;
+    height: 32px; display: flex; align-items: center;
+    justify-content: space-between;
+    padding: 0 4px 0 12px;
+    border-bottom: 1px solid var(--line);
+    cursor: default;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 6px;
+    color: var(--accent);
+    font-weight: 600; font-size: 13px; letter-spacing: -0.2px;
+  }
+  .brand-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent-glow);
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+  .winbtn {
+    width: 30px; height: 24px;
+    display: flex; align-items: center; justify-content: center;
+    background: transparent; border: 0; color: var(--fg-dim);
+    cursor: pointer; font-size: 14px; line-height: 1;
+    border-radius: 3px;
+  }
+  .winbtn:hover { background: rgba(255,255,255,0.06); color: var(--fg); }
+  .winbtn.close:hover { background: #c4233c; color: #fff; }
+
+  .viewport {
+    position: relative; z-index: 2;
+    height: calc(100% - 32px);
+    overflow: hidden;
+  }
+  .stage {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 14px 28px 22px;
+    opacity: 0; pointer-events: none;
+    transform: translateY(6px);
+    transition: opacity 220ms ease, transform 220ms ease;
+  }
+  .stage.active { opacity: 1; transform: none; pointer-events: auto; }
+
+  .icon-circle {
+    width: 56px; height: 56px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 14px;
+    background: transparent;
+    border: none;
+  }
+  .icon-circle.success,
+  .icon-circle.danger {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+  .check, .cross { width: 40px; height: 40px; }
+  .h-title {
+    font-size: 17px; font-weight: 600; letter-spacing: -0.3px;
+    margin-bottom: 4px;
+  }
+  .h-sub {
+    color: var(--fg-dim); font-size: 12px;
+    margin-bottom: 18px; max-width: 460px;
+  }
+
+  #stage-tos { padding: 10px 16px 14px; justify-content: flex-start; gap: 0; }
+  .tos-head {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%; padding: 0 2px 8px;
+  }
+  .tos-icon {
+    width: 22px; height: 22px;
+    color: var(--accent);
+    filter: drop-shadow(0 0 6px var(--accent-glow));
+    flex-shrink: 0;
+  }
+  .tos-title-block { flex: 1; min-width: 0; }
+  .tos-head .h-title {
+    font-size: 13.5px; margin: 0; letter-spacing: -0.1px;
+    background: linear-gradient(90deg, var(--fg) 0%, rgba(var(--accent-rgb),0.6) 100%);
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+  }
+  .tos-head .tos-sub {
+    color: var(--fg-mute); font-size: 10.5px; margin-top: 1px;
+  }
+  .tos-progress-pill {
+    color: var(--accent); font-size: 10.5px; font-weight: 600;
+    border: 1px solid rgba(var(--accent-rgb),0.35);
+    background: rgba(var(--accent-rgb),0.06);
+    padding: 2px 8px; border-radius: 9px;
+    font-feature-settings: 'tnum' 1; min-width: 38px; text-align: center;
+    transition: background 200ms ease, border-color 200ms ease;
+  }
+  .tos-progress-pill.done { background: var(--accent); color: #001a08; border-color: var(--accent); }
+  .tos-card-wrap {
+    position: relative; width: 100%; flex: 1; min-height: 0;
+  }
+  .tos-card {
+    width: 100%; height: 100%;
+    background: linear-gradient(180deg, #131313 0%, #0e0e0e 100%);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 10px 14px;
+    overflow-y: scroll;
+    font-size: 11.5px; color: var(--fg-dim); line-height: 1.55;
+    scroll-behavior: smooth;
+  }
+  .tos-card::-webkit-scrollbar { width: 4px; }
+  .tos-card::-webkit-scrollbar-track { background: transparent; }
+  .tos-card::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, var(--accent), rgba(var(--accent-rgb),0.3));
+    border-radius: 2px;
+  }
+  .tos-card::before, .tos-card::after {
+    content: ''; position: absolute; left: 1px; right: 5px; height: 16px;
+    pointer-events: none; z-index: 2;
+  }
+  .tos-card::before {
+    top: 1px;
+    background: linear-gradient(180deg, var(--bg-card), transparent);
+  }
+  .tos-card::after {
+    bottom: 1px;
+    background: linear-gradient(0deg, var(--bg-card), transparent);
+  }
+  .tos-section {
+    display: flex; gap: 8px; margin-bottom: 10px;
+    opacity: 0; transform: translateY(4px);
+    animation: tosSectionIn 320ms ease forwards;
+  }
+  .tos-section:nth-child(1)  { animation-delay:  40ms; }
+  .tos-section:nth-child(2)  { animation-delay:  80ms; }
+  .tos-section:nth-child(3)  { animation-delay: 120ms; }
+  .tos-section:nth-child(4)  { animation-delay: 160ms; }
+  .tos-section:nth-child(5)  { animation-delay: 200ms; }
+  .tos-section:nth-child(6)  { animation-delay: 240ms; }
+  .tos-section:nth-child(7)  { animation-delay: 280ms; }
+  .tos-section:nth-child(8)  { animation-delay: 320ms; }
+  .tos-section:nth-child(n+9){ animation-delay: 360ms; }
+  @keyframes tosSectionIn { to { opacity: 1; transform: none; } }
+  .tos-section-mark {
+    width: 5px; min-width: 5px; flex-shrink: 0;
+    border-radius: 3px;
+    background: linear-gradient(180deg, var(--accent) 0%, rgba(var(--accent-rgb),0.15) 100%);
+    opacity: 0.55;
+    align-self: stretch;
+  }
+  .tos-section-content { flex: 1; min-width: 0; }
+  .tos-card h3 {
+    color: var(--accent); font-size: 10.5px; font-weight: 600;
+    margin: 0 0 3px; letter-spacing: 0.6px; text-transform: uppercase;
+    font-family: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+  }
+  .tos-card p { margin: 0 0 4px; }
+  .tos-card p:last-child { margin-bottom: 0; }
+  .tos-card a { color: var(--accent); text-decoration: none; border-bottom: 1px dashed rgba(var(--accent-rgb),0.4); }
+  .tos-card a:hover { border-bottom-style: solid; }
+  .tos-actions {
+    display: flex; gap: 8px; padding-top: 10px; width: 100%;
+    justify-content: flex-end; align-items: center;
+  }
+  .tos-hint {
+    flex: 1; color: var(--fg-mute); font-size: 10.5px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .tos-hint .arrow { color: var(--accent); animation: hintBounce 1.4s ease-in-out infinite; }
+  @keyframes hintBounce {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(2px); }
+  }
+
+  .btn {
+    background: var(--bg-card); color: var(--fg);
+    border: 1px solid var(--line-strong);
+    padding: 7px 18px;
+    font: inherit; font-weight: 500;
+    border-radius: 4px; cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease, transform 80ms ease, box-shadow 160ms ease;
+  }
+  .btn:hover { background: #1c1c1c; border-color: #353535; }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-primary {
+    background: var(--accent); color: #001a08;
+    border-color: var(--accent);
+    box-shadow: 0 0 16px var(--accent-glow);
+    font-weight: 600;
+  }
+  .btn-primary:hover { background: var(--accent); border-color: var(--accent); filter: brightness(1.08); box-shadow: 0 0 22px var(--accent-glow); }
+  .btn-primary:disabled { background: #1a1a1a; color: var(--fg-mute); border-color: var(--line-strong); }
+  .btn-ghost { background: transparent; color: var(--fg-dim); }
+  .btn-ghost:hover { color: var(--fg); background: rgba(255,255,255,0.04); }
+  .btn-danger { color: var(--danger); border-color: rgba(255,85,119,0.3); }
+  .btn-danger:hover { background: rgba(255,85,119,0.08); }
+
+
+
+  .pin-cells {
+    display: flex; align-items: center; gap: 5px;
+    margin-bottom: 14px;
+  }
+  .pin-cell {
+    width: 30px; height: 38px;
+    background: var(--bg-card);
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    color: var(--fg);
+    font: inherit; font-size: 18px; font-weight: 600;
+    font-feature-settings: 'tnum' 1;
+    text-align: center; outline: 0;
+    caret-color: var(--accent);
+    transition: border-color 180ms ease, box-shadow 180ms ease,
+                background 180ms ease, transform 100ms ease;
+    padding: 0;
+  }
+  .pin-cell:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+    background: #181818;
+    transform: translateY(-1px);
+  }
+  .pin-cell.filled {
+    border-color: var(--accent);
+    background: rgba(var(--accent-rgb),0.06);
+    color: var(--fg);
+  }
+  .pin-cell.filled:focus {
+    box-shadow: 0 0 0 2px var(--accent-soft), 0 0 14px var(--accent-glow);
+  }
+  .pin-cells.error .pin-cell {
+    border-color: var(--danger);
+    background: rgba(255, 85, 119, 0.05);
+    animation: pinShake 0.42s ease;
+  }
+  .pin-cells.success .pin-cell {
+    animation: pinSuccess 0.5s ease backwards;
+  }
+  .pin-cells.success .pin-cell:nth-child(1) { animation-delay:   0ms; }
+  .pin-cells.success .pin-cell:nth-child(2) { animation-delay:  40ms; }
+  .pin-cells.success .pin-cell:nth-child(3) { animation-delay:  80ms; }
+  .pin-cells.success .pin-cell:nth-child(4) { animation-delay: 120ms; }
+  .pin-cells.success .pin-cell:nth-child(6) { animation-delay: 160ms; }
+  .pin-cells.success .pin-cell:nth-child(7) { animation-delay: 200ms; }
+  .pin-cells.success .pin-cell:nth-child(8) { animation-delay: 240ms; }
+  .pin-cells.success .pin-cell:nth-child(9) { animation-delay: 280ms; }
+  @keyframes pinShake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-3px); }
+    40%, 80% { transform: translateX( 3px); }
+  }
+  @keyframes pinSuccess {
+    0%   { transform: scale(1) translateY(0); box-shadow: 0 0 0 0 var(--accent-glow); }
+    50%  { transform: scale(1.12) translateY(-2px); box-shadow: 0 0 18px 4px var(--accent-glow); border-color: var(--accent); background: rgba(var(--accent-rgb),0.18); }
+    100% { transform: scale(1) translateY(0); box-shadow: 0 0 0 0 var(--accent-glow); }
+  }
+  .pin-sep {
+    color: var(--fg-mute);
+    font-weight: 700; font-size: 16px;
+    padding: 0 3px; user-select: none;
+  }
+  .pin-error {
+    color: var(--danger); font-size: 11.5px; height: 14px;
+    opacity: 0; transition: opacity 160ms ease;
+  }
+  .pin-error.show { opacity: 1; }
+  .pin-hint { color: var(--fg-mute); font-size: 11px; margin-top: 4px; }
+  .pin-hint kbd {
+    color: var(--fg-dim);
+    background: var(--bg-card);
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    padding: 1px 5px; font-size: 10px; font-family: inherit;
+  }
+
+  .done-row {
+    display: flex; align-items: center; gap: 12px;
+    margin-top: 4px;
+  }
+  .done-countdown {
+    position: relative; width: 34px; height: 34px;
+  }
+  .countdown-ring { width: 100%; height: 100%; display: block; }
+  .countdown-track {
+    stroke: var(--line-strong);
+  }
+  .countdown-progress {
+    stroke: var(--accent);
+    stroke-dasharray: 100.53;
+    stroke-dashoffset: 0;
+    filter: drop-shadow(0 0 4px var(--accent-glow));
+    transition: stroke-dashoffset 1s linear;
+  }
+  .countdown-text {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 600; color: var(--fg-dim);
+    font-feature-settings: 'tnum' 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .spinner {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: 1.5px solid var(--line-strong);
+    border-top-color: var(--accent);
+    margin-bottom: 18px;
+    animation: spin 0.85s linear infinite;
+  }
+  .scanner-title {
+    font-size: 14px; margin: 0 0 4px;
+    color: var(--fg); letter-spacing: -0.1px;
+  }
+  .scanner-status {
+    color: var(--fg-mute); font-size: 11px;
+    font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+    letter-spacing: 0.3px;
+    min-height: 14px;
+    transition: opacity 200ms ease;
+  }
+  .scanner-status.flip { opacity: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .check, .cross { width: 40px; height: 40px; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .check { stroke: var(--accent); }
+  .cross { stroke: var(--danger); }
+  .check polyline, .cross line { stroke-dasharray: 40; stroke-dashoffset: 40; animation: draw 420ms ease forwards 60ms; }
+  .cross line:nth-child(2) { animation-delay: 220ms; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand"><span class="brand-dot"></span>detect.local</div>
+    <button class="winbtn close" id="btn-close" title="Close">&#10005;</button>
+  </div>
+
+  <div class="viewport">
+
+    <div class="stage" id="stage-tos">
+      <div class="tos-head">
+        <svg class="tos-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2 L20 5 V11 C20 16 16 20 12 22 C8 20 4 16 4 11 V5 Z"/>
+          <path d="M9 12 L11 14 L15 10"/>
+        </svg>
+        <div class="tos-title-block">
+          <div class="h-title">End-User License Agreement</div>
+          <div class="tos-sub">Review the terms &amp; privacy policy before continuing.</div>
+        </div>
+        <div class="tos-progress-pill" id="tos-progress-pill">0%</div>
+      </div>
+      <div class="tos-card-wrap">
+        <div class="tos-card" id="tos-body">
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>00 - Before Continuing</h3>
+            <p>Please review this End-User License Agreement ("EULA") and our Privacy Policy in full before using the Software. By selecting "I Agree", entering a Session PIN, or running a scan, you confirm that you have read, understood and accept this EULA and the Privacy Policy, and that you are at least 16 years old. If you are under 18, you confirm you have the consent of a parent or guardian. If you do not agree, select "Decline &amp; Exit" and do not use the Software.</p>
+            <p>Full text: <a href="http://127.0.0.1:3000/tos" target="_blank">127.0.0.1:3000/tos</a> &middot; <a href="http://127.0.0.1:3000/privacy" target="_blank">127.0.0.1:3000/privacy</a></p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>01 - Definitions</h3>
+            <p><strong>"Detect", "we", "us"</strong> means DETECT SOLUTIONS LTD, a company registered in England and Wales (company number 16079772), registered office 167-169 Great Portland Street, London, England, W1W 5PF.</p>
+            <p><strong>"Software"</strong> means the Detect forensic scanning application and related services. <strong>"Operator"</strong> means the person or organisation who created the scan session and to whom the scan results are delivered (for example, an anti-cheat administrator or server staff member). <strong>"Scan Data"</strong> means the information described in section 06. <strong>"You"</strong> means the individual running the Software on the device being scanned.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>02 - The Agreement</h3>
+            <p>This EULA is a legal agreement between you and Detect governing your use of the Software. It applies whether you obtained the Software directly from Detect or through an Operator, reseller or distributor. In the event of any conflict between this EULA and the Privacy Policy, the Privacy Policy shall take precedence in respect of personal data.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>03 - Consent to Scanning &amp; Sharing of Results</h3>
+            <p>You understand and expressly consent that, when you run the Software, it will scan the device on which it runs and collect the Scan Data described in section 06. You acknowledge and agree that the filtered scan results <strong>will be transmitted to and made available to the Operator</strong> who created your session, via a secure web panel.</p>
+            <p>You acknowledge that the Operator controls the results and may, at its discretion, retain them, save them, or make them publicly accessible (for example by generating and sharing a public link), in which case the results may be viewable by anyone who has the link. Detect does not itself publish your results and does not control how the Operator uses them.</p>
+            <p>You confirm that you are the user of, and are authorised to permit scanning of, the device on which the Software is run. If you do not wish your device to be scanned or your results shared with, or published by, the Operator, do not proceed.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>04 - Licence Grant</h3>
+            <p>Detect grants you a limited, personal, revocable, non-transferable, non-exclusive licence to run the Software on a device under your control for the purpose of completing a scan session, in accordance with this EULA.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>05 - Restrictions</h3>
+            <p>You are <strong>not</strong> permitted to: (I) edit, alter, modify, adapt, translate, decompile, disassemble, reverse engineer or attempt to derive the source code of the Software; (II) reproduce, distribute, sublicense, resell, rent or use it for commercial purposes; (III) circumvent, disable, tamper with, falsify input to, or otherwise evade or interfere with the Software, its detection logic or its results; (IV) scan your own device within a session you created (self-scanning), or otherwise use the Software to test, probe or defeat its detection; or (V) use the Software in any way that breaches applicable law or the rights of others.</p>
+            <p><strong>Self-scanning is prohibited.</strong> The first two self-scans will result in warnings; the third self-scan results in a permanent ban.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>06 - Data We Collect</h3>
+            <p>To identify unauthorised, cheat-related or prohibited software and related misuse, the Software performs a forensic examination of the device on which it runs and may access, read, collect and analyse: (I) operating system, hardware and configuration information; (II) the file system, including file names, paths, sizes, timestamps, hashes, signatures and metadata, and the contents of certain files (for example, application and browser history files); (III) the contents of files stored on disk, which are scanned for known patterns and signatures using pattern-matching technology (including YARA rules) to detect cheat-related or malicious content; (IV) Windows artifacts and system data sources, including event logs, the registry, Amcache, SRUM (System Resource Usage Monitor), Windows system databases (such as windows.db), prefetch and similar execution, usage and connection-history artifacts (which may include records relating to connected devices such as USB devices); (V) information about installed and running services and processes, including their names, loaded modules, in-memory strings and related attributes; (VI) your IP address, used temporarily to operate the session and enforce these terms; and (VII) other technical or forensic indicators relevant to detecting cheating, alternate accounts, evasion or related misuse.</p>
+            <p>Although the Software may access the contents of files on disk in order to perform pattern matching, it is designed to surface only indicators relevant to its anti-cheat and integrity purpose, and not to retain or report unrelated personal content.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>07 - How Your Data Is Used, Shared &amp; Our Role</h3>
+            <p>Data is collected automatically by the scanning process and from information you provide. We do not receive your Scan Data from third parties, and we do not sell, rent or market your data.</p>
+            <p>In respect of the Scan Data, Detect acts as a <strong>data processor</strong> on behalf of the Operator, who is the <strong>data controller</strong> and is responsible for the lawful basis for, and the consequences of, scanning you. Detect processes Scan Data only to perform the scan, filter the results and deliver them to the Operator, and as otherwise permitted by law. Detect remains the controller of account, billing and website data described in the Privacy Policy.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>08 - Data Retention</h3>
+            <p>The raw underlying data captured during a scan is processed and permanently deleted within one hour (60 minutes). The filtered scan results delivered to the Operator are retained in the Operator's web panel under the Operator's control. An active scan that is not saved is automatically deleted when its session times out, 24 hours after it is created. Otherwise, results are retained until the Operator deletes them (for example by creating a new session or using the delete function) or chooses to keep them as a saved scan, which persists until the Operator deletes it or makes it private. The Operator, as controller, determines how long results are kept.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>09 - Your Privacy Rights</h3>
+            <p>Subject to UK GDPR and the Data Protection Act 2018, you may have the right to: (I) access the information held about you; (II) request correction; (III) request erasure; (IV) restrict processing; (V) data portability; (VI) object to processing. As Detect typically acts as processor for Scan Data, we may forward your request to the relevant Operator (controller). You also have the right to complain to the Information Commissioner's Office (ICO) at <a href="https://ico.org.uk" target="_blank">ico.org.uk</a>.</p>
+            <p>To exercise these rights, contact our data protection contact, Benjamin Edward Warner-Deards, at <a href="mailto:detect.ac@detect.ac">detect.ac@detect.ac</a> or via <a href="http://127.0.0.1:3000/panel" target="_blank">local panel</a>.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>10 - Children</h3>
+            <p>The Software is not intended for anyone under the age of 16. We do not knowingly collect data from anyone under 16. If you are under 18 you must have parental or guardian consent to use the Software. If you believe a person under 16 has been scanned, contact us so we can address it.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>11 - Intellectual Property</h3>
+            <p>Detect retains all ownership, copyright and other intellectual property rights in the Software, including any updates or modifications. "detect.ac" is a registered trademark of DETECT SOLUTIONS LTD (UK IPO registration number UK00004243888). No rights are granted except as expressly stated in this EULA.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>12 - No Determination of Guilt; Disclaimer</h3>
+            <p>The Software reports technical indicators only. Scan results are <strong>indicative and not determinative</strong>: they do not by themselves prove that any person has cheated or done anything wrong, and any decision or action taken on the basis of results (such as a ban) is made solely by the Operator, not by Detect. The Software is provided "as is" and "as available" without warranties of any kind, to the fullest extent permitted by law.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>13 - Limitation of Liability</h3>
+            <p>To the fullest extent permitted by law, Detect shall not be liable for any indirect, incidental, special or consequential loss, or for any decision or action taken by an Operator or third party based on scan results. Nothing in this EULA limits liability that cannot lawfully be excluded, including for death or personal injury caused by negligence or for fraud.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>14 - Termination</h3>
+            <p>This EULA is effective from the date you first use the Software and continues until terminated. It terminates automatically if you fail to comply with any of its terms; upon termination you must stop all access to and use of the Software.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>15 - Governing Law</h3>
+            <p>This EULA, and any dispute arising in connection with it, shall be governed by and construed in accordance with the laws of England and Wales, and the courts of England and Wales shall have exclusive jurisdiction, save where mandatory consumer protection law provides otherwise.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>16 - Changes</h3>
+            <p>Detect may modify, update or replace this EULA and the Privacy Policy at any time, at its sole discretion and <strong>without prior notice</strong> to you. Changes take effect when published in the Software or on our website and apply to your use from that point. Your continued use of the Software after a change constitutes acceptance, and it is your responsibility to review the current version. Nothing in this clause affects any mandatory rights that cannot be waived under applicable law.</p>
+          </div></div>
+          <div class="tos-section"><div class="tos-section-mark"></div><div class="tos-section-content">
+            <h3>17 - Contact &amp; Company Details</h3>
+            <p>DETECT SOLUTIONS LTD &middot; Company number 16079772 (England &amp; Wales)<br>Registered office: 167-169 Great Portland Street, London, England, W1W 5PF<br>Data protection contact: Benjamin Edward Warner-Deards<br>Email: <a href="mailto:detect.ac@detect.ac">detect.ac@detect.ac</a> &middot; <a href="http://127.0.0.1:3000/panel" target="_blank">local panel</a></p>
+          </div></div>
+        </div>
+      </div>
+      <div class="tos-actions">
+        <div class="tos-hint" id="tos-hint"><span class="arrow">&#8595;</span><span>Scroll to the bottom to continue</span></div>
+        <button class="btn btn-ghost" id="btn-decline">Decline &amp; Exit</button>
+        <button class="btn btn-primary" id="btn-agree" disabled>I Agree</button>
+      </div>
+    </div>
+
+    <div class="stage" id="stage-pin">
+      <div class="h-title">Enter your session PIN</div>
+      <div class="h-sub">Eight digits given on session creation.</div>
+      <div class="pin-cells" id="pin-cells">
+        <input class="pin-cell" maxlength="1" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" data-idx="0">
+        <input class="pin-cell" maxlength="1" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" data-idx="1">
+        <input class="pin-cell" maxlength="1" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" data-idx="2">
+        <input class="pin-cell" maxlength="1" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" data-idx="3">
+        <span class="pin-sep">&middot;</span>
+        <input class="pin-cell" maxlength="1" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" data-idx="4">
+        <input class="pin-cell" maxlength="1" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" data-idx="5">
+        <input class="pin-cell" maxlength="1" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" data-idx="6">
+        <input class="pin-cell" maxlength="1" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" data-idx="7">
+      </div>
+      <div class="pin-error" id="pin-error"></div>
+      <div class="pin-hint"><kbd>Enter</kbd> to verify &middot; <kbd>&#8592;</kbd> <kbd>&#8594;</kbd> to navigate</div>
+    </div>
+
+    <div class="stage" id="stage-scanning">
+      <div class="spinner"></div>
+      <div class="scanner-title">Forensic scan in progress</div>
+      <div class="scanner-status" id="scanner-status">initialising scanners&hellip;</div>
+    </div>
+
+    <div class="stage" id="stage-done">
+      <div class="icon-circle success">
+        <svg class="check" viewBox="0 0 24 24"><polyline points="4,12 10,18 20,7"/></svg>
+      </div>
+      <div class="h-title">Scan complete</div>
+      <div class="h-sub">Results have been submitted to the local panel. You're good to go.</div>
+      <div class="done-row">
+        <button class="btn btn-primary" id="btn-done-close">Close now</button>
+        <div class="done-countdown" id="done-countdown" title="Auto-closes when the timer runs out">
+          <svg class="countdown-ring" viewBox="0 0 36 36">
+            <circle class="countdown-track"    cx="18" cy="18" r="16" fill="none" stroke-width="2"/>
+            <circle class="countdown-progress" cx="18" cy="18" r="16" fill="none" stroke-width="2"
+                    stroke-linecap="round"
+                    transform="rotate(-90 18 18)"/>
+          </svg>
+          <span class="countdown-text" id="countdown-text">10</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage" id="stage-error">
+      <div class="icon-circle danger">
+        <svg class="cross" viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </div>
+      <div class="h-title">Could not reach the local panel</div>
+      <div class="h-sub">The local panel is not running. Start panel/server.js on 127.0.0.1:3000 and try again.</div>
+      <button class="btn btn-danger" id="btn-err-exit">Exit</button>
+    </div>
+
+    <div class="stage" id="stage-selfscan">
+      <div class="icon-circle danger">
+        <svg class="cross" viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </div>
+      <div class="h-title">Self-scanning is not allowed</div>
+      <div class="h-sub">Your account will be suspended if this behavior continues.</div>
+      <button class="btn btn-danger" id="btn-self-exit">Exit</button>
+    </div>
+  </div>
+
+<script>
+(function() {
+  var STAGES = ['tos','pin','scanning','done','error','selfscan'];
+  var current = null;
+
+  function show(stage) {
+    if (current === stage) return;
+    var prev = current;
+    current = stage;
+    for (var i = 0; i < STAGES.length; i++) {
+      var el = document.getElementById('stage-' + STAGES[i]);
+      if (el) el.classList.toggle('active', STAGES[i] === stage);
+    }
+    if (stage === 'pin') {
+      setTimeout(function(){ var c = document.querySelector('.pin-cell'); if (c) c.focus(); }, 60);
+    } else if (stage === 'tos') {
+
+      var card = document.getElementById('tos-body');
+      if (card) { card.scrollTop = 0; updateTosScroll(); }
+    } else if (stage === 'done') {
+      startDoneCountdown();
+    }
+  }
+  function setProgress() {
+
+  }
+
+  window.detectUI = {
+    _lastState: null,
+    setState: function(s) {
+      if (!s) return;
+      window.detectUI._lastState = s;
+      if (s.stage) show(s.stage);
+      if (typeof s.progress === 'number') setProgress(s.progress);
+      if (typeof s.status === 'string') setScannerStatus(s.status);
+      if (typeof s.pinError === 'string') showPinError(s.pinError);
+    }
+  };
+
+  var pendingTheme = null;
+  var bodyRevealed = false;
+  function revealBody() {
+    if (bodyRevealed || !document.body) return;
+    bodyRevealed = true;
+    document.body.style.visibility = '';
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        try { if (window.revealWindow) window.revealWindow(); } catch (e) {}
+      });
+    });
+  }
+  if (document.body) {
+    document.body.style.visibility = 'hidden';
+  } else {
+    document.addEventListener('DOMContentLoaded', function () { document.body.style.visibility = 'hidden'; });
+  }
+  setTimeout(revealBody, 350);
+  function isHex(v){ return typeof v === 'string' && /^#[0-9A-Fa-f]{6}$/.test(v); }
+  function withAlpha(hex, a) {
+    var n = parseInt(hex.slice(1), 16);
+    return 'rgba(' + ((n>>16)&255) + ',' + ((n>>8)&255) + ',' + (n&255) + ',' + a + ')';
+  }
+  function applyTokensNow(t) {
+    if (!t || typeof t !== 'object') return;
+    var rs = document.documentElement.style;
+    var bs = document.body && document.body.style;
+    if (isHex(t.accent)) {
+      var n = parseInt(t.accent.slice(1), 16);
+      var ar = (n >> 16) & 255, ag = (n >> 8) & 255, ab = n & 255;
+      var triplet = ar + ',' + ag + ',' + ab;
+      rs.setProperty('--accent', t.accent);
+      rs.setProperty('--accent-rgb', triplet);
+      rs.setProperty('--accent-soft', withAlpha(t.accent, 0.12));
+      rs.setProperty('--accent-glow', withAlpha(t.accent, 0.35));
+      if (bs) bs.setProperty('--accent', t.accent);
+    }
+    var map = {
+      bg: '--bg', bg_soft: '--bg-soft', bg_card: '--bg-card',
+      line: '--line', line_strong: '--line-strong',
+      fg: '--fg', fg_dim: '--fg-dim', fg_mute: '--fg-mute',
+      danger: '--danger'
+    };
+    Object.keys(map).forEach(function (k) {
+      if (isHex(t[k])) rs.setProperty(map[k], t[k]);
+    });
+    if (typeof t.title === 'string' && t.title.length > 0 && t.title.length <= 24) {
+      var brand = document.querySelector('.topbar .brand');
+      if (brand) {
+        var dot = brand.querySelector('.brand-dot');
+        brand.textContent = '';
+        if (dot) brand.appendChild(dot);
+        brand.appendChild(document.createTextNode(t.title));
+      }
+      document.title = t.title;
+    }
+    if (typeof t.corner_radius === 'number') {
+      var rPx = Math.max(0, Math.min(24, t.corner_radius));
+      document.documentElement.style.setProperty('--app-radius', rPx + 'px');
+      if (document.body) document.body.style.borderRadius = rPx + 'px';
+      if (window.setWindowRadius) {
+        try { window.setWindowRadius(rPx); } catch (e) {}
+      }
+    }
+  }
+
+  
+
+  
+
+  var advFrame      = null;
+  var lastPinSubmit = 0;
+  function buildAdvancedSrcdoc(html, css, js) {
+    css = String(css || '').replace(/<\/style/gi, '<\\/style');
+    js  = String(js  || '').replace(/<\/script/gi, '<\\/script');
+
+    
+
+    
+    
+    var csp =
+      "default-src 'none'; " +
+      "script-src 'unsafe-inline'; " +
+      "style-src 'unsafe-inline' https://fonts.googleapis.com; " +
+      "font-src https://fonts.gstatic.com data:; " +
+      "img-src data:; " +
+      "connect-src 'none'; " +
+      "frame-src 'none'; " +
+      "form-action 'none'; " +
+      "base-uri 'none'; " +
+      "object-src 'none'; " +
+      "media-src 'none'; " +
+      "child-src 'none'; " +
+      "manifest-src 'none'; " +
+      "worker-src 'none'";
+    return ''
+      + '<!doctype html><html lang="en"><head>'
+      + '<meta charset="utf-8">'
+      + '<meta http-equiv="Content-Security-Policy" content="' + csp + '">'
+      + '<meta name="referrer" content="no-referrer">'
+      + '<meta http-equiv="X-Content-Type-Options" content="nosniff">'
+      + '<link rel="preconnect" href="https://fonts.googleapis.com">'
+      + '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+      + '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">'
+      + '<style>html,body{font-family:Inter,"Segoe UI",system-ui,sans-serif;}</style>'
+      + '<style>' + css + '</style>'
+      + '</head><body>'
+      + (html || '')
+      + '<script>(function(){try{window.addEventListener("message",function(e){if(e.data&&e.data.kind==="detect.ping"){try{parent.postMessage({kind:"detect.pong",t:e.data.t},"*");}catch(_){}}});}catch(_){}})();</' + 'script>'
+      + '<script>' + js + '</' + 'script>'
+      + '</body></html>';
+  }
+  function mountAdvancedTheme(t) {
+    if (advFrame && advFrame.parentNode) advFrame.parentNode.removeChild(advFrame);
+    advFrame = document.createElement('iframe');
+    advFrame.setAttribute('sandbox', 'allow-scripts');
+    advFrame.setAttribute('referrerpolicy', 'no-referrer');
+    advFrame.setAttribute('allow', '');
+    advFrame.setAttribute('loading', 'eager');
+    advFrame.title = 'custom theme';
+    advFrame.style.cssText =
+      'position:fixed;inset:0;width:100%;height:100%;border:0;' +
+      'background:var(--bg,#0a0a0a);z-index:9999;display:block;';
+    advFrame.srcdoc = buildAdvancedSrcdoc(t.html, t.css, t.js);
+    document.body.appendChild(advFrame);
+    document.body.style.overflow = 'hidden';
+    advFrame.addEventListener('load', function () {
+      try {
+        var s = (window.detectUI && window.detectUI._lastState) || { stage: 'pin' };
+        advFrame.contentWindow.postMessage({
+          kind: 'detect.state',
+          stage: s.stage || 'pin',
+          progress: typeof s.progress === 'number' ? s.progress : undefined,
+          status: typeof s.status === 'string' ? s.status : undefined,
+          pinError: typeof s.pinError === 'string' ? s.pinError : undefined
+        }, '*');
+        if (t.texts) advFrame.contentWindow.postMessage({ kind: 'detect.texts', texts: t.texts }, '*');
+      } catch (e) {}
+      installAdvancedWatchdog();
+    });
+  }
+  var ALLOWED_BRIDGE_OPS = {
+    'tos.agree':  true,
+    'tos.decline':true,
+    'pin.submit': true,
+    'app.exit':   true,
+    'app.drag':   true
+  };
+  var bridgeWindow = { start: 0, count: 0 };
+  var pinAttemptWindow = { start: 0, count: 0 };
+  function bridgeRateOk() {
+    var now = Date.now();
+    if (now - bridgeWindow.start > 1000) { bridgeWindow.start = now; bridgeWindow.count = 0; }
+    bridgeWindow.count++;
+    return bridgeWindow.count <= 30;
+  }
+  function pinRateOk() {
+    var now = Date.now();
+    if (now - pinAttemptWindow.start > 60000) { pinAttemptWindow.start = now; pinAttemptWindow.count = 0; }
+    pinAttemptWindow.count++;
+    return pinAttemptWindow.count <= 8;
+  }
+  function handleAdvancedAction(data) {
+    if (!data || typeof data !== 'object' || data.kind !== 'detect.action') return;
+    if (typeof data.op !== 'string' || !ALLOWED_BRIDGE_OPS[data.op]) return;
+    if (!bridgeRateOk()) return;
+    switch (data.op) {
+      case 'tos.agree':
+        if (window.agreeTos) window.agreeTos();
+        break;
+      case 'tos.decline':
+        if (window.declineTos) window.declineTos();
+        break;
+      case 'pin.submit': {
+        var pin = String(data.pin || '').replace(/\D/g, '');
+        if (pin.length !== 8) return;
+        var now = Date.now();
+        if (now - lastPinSubmit < 500) return;
+        if (!pinRateOk()) return;
+        lastPinSubmit = now;
+        if (window.submitPin) window.submitPin(pin);
+        break;
+      }
+      case 'app.exit':
+        break;
+      case 'app.drag':
+        if (window.startDrag) window.startDrag();
+        break;
+    }
+  }
+  window.addEventListener('message', function (ev) {
+    if (!advFrame || ev.source !== advFrame.contentWindow) return;
+    if (ev.origin !== 'null' && ev.origin !== '') return;
+    handleAdvancedAction(ev.data);
+  });
+
+  var advWatchdog = { lastPong: 0, pingTimer: null, killTimer: null, killed: false };
+  function installAdvancedWatchdog() {
+    if (!advFrame) return;
+    advWatchdog.killed = false;
+    advWatchdog.lastPong = Date.now();
+    window.addEventListener('message', function (ev) {
+      if (!advFrame || ev.source !== advFrame.contentWindow) return;
+      if (ev.data && ev.data.kind === 'detect.pong') advWatchdog.lastPong = Date.now();
+    });
+    if (advWatchdog.pingTimer) clearInterval(advWatchdog.pingTimer);
+    advWatchdog.pingTimer = setInterval(function () {
+      if (!advFrame || !advFrame.contentWindow || advWatchdog.killed) return;
+      try { advFrame.contentWindow.postMessage({ kind: 'detect.ping', t: Date.now() }, '*'); } catch (e) {}
+      var stale = Date.now() - advWatchdog.lastPong;
+      if (stale > 15000) {
+        advWatchdog.killed = true;
+        try {
+          advFrame.removeAttribute('srcdoc');
+          advFrame.setAttribute('srcdoc',
+            '<!doctype html><meta charset=utf-8>' +
+            '<style>body{margin:0;background:#0a0a0a;color:#f0f0f0;font:13px/1.5 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;padding:24px}h2{color:#ff5577;margin:0 0 8px}p{color:#9a9a9a;margin:0 0 14px}button{background:#23ee75;color:#001a08;border:0;padding:8px 14px;border-radius:6px;font:600 13px system-ui;cursor:pointer}</style>' +
+            '<div><h2>Theme stopped responding</h2><p>The custom theme has been unloaded.</p>' +
+            '<button onclick="parent.postMessage({kind:\'detect.action\',op:\'app.exit\'},\'*\')">Exit</button></div>');
+        } catch (e) {}
+      }
+    }, 4000);
+  }
+
+  
+  var _origSetState = null;
+  function installStateForwarder() {
+    if (_origSetState || !window.detectUI) return;
+    _origSetState = window.detectUI.setState;
+    window.detectUI.setState = function (s) {
+      try { _origSetState.call(window.detectUI, s); } catch (e) {}
+      if (advFrame && advFrame.contentWindow && s && typeof s === 'object') {
+        try {
+          advFrame.contentWindow.postMessage({
+            kind: 'detect.state',
+            stage: s.stage,
+            progress: typeof s.progress === 'number' ? s.progress : undefined,
+            status: typeof s.status === 'string' ? s.status : undefined,
+            pinError: typeof s.pinError === 'string' ? s.pinError : undefined
+          }, '*');
+        } catch (e) {}
+      }
+    };
+  }
+
+  function applyTextsNow(texts) {
+    if (!texts || typeof texts !== 'object') return;
+    var MAP = {
+      pin_title:         { sel: '#stage-pin .h-title' },
+      pin_subtitle:      { sel: '#stage-pin .h-sub' },
+      pin_hint:          { sel: '#stage-pin .pin-hint' },
+      scanning_title:    { sel: '#stage-scanning .scanner-title' },
+      scanning_initial:  { sel: '#scanner-status' },
+      done_title:        { sel: '#stage-done .h-title' },
+      done_subtitle:     { sel: '#stage-done .h-sub' },
+      done_close:        { sel: '#btn-done-close' },
+      error_title:       { sel: '#stage-error .h-title' },
+      error_subtitle:    { sel: '#stage-error .h-sub' },
+      error_exit:        { sel: '#btn-err-exit' },
+      selfscan_title:    { sel: '#stage-selfscan .h-title' },
+      selfscan_subtitle: { sel: '#stage-selfscan .h-sub' },
+      selfscan_exit:     { sel: '#btn-self-exit' }
+    };
+    Object.keys(MAP).forEach(function (k) {
+      var v = texts[k];
+      if (typeof v !== 'string' || !v) return;
+      var el = document.querySelector(MAP[k].sel);
+      if (el) el.textContent = v.slice(0, 200);
+    });
+    if (texts.pin_error_format)   window.__pinErrFormat = texts.pin_error_format.slice(0, 200);
+    if (texts.pin_error_notfound) window.__pinErrNotfound = texts.pin_error_notfound.slice(0, 200);
+  }
+  function applyThemeNow(t) {
+    if (!t || typeof t !== 'object') return;
+    var tokens = t.tokens || t;  
+    applyTokensNow(tokens);
+    if (t.texts) applyTextsNow(t.texts);
+    if (t.theme_type === 'advanced' && typeof t.html === 'string') {
+      installStateForwarder();
+      mountAdvancedTheme(t);
+
+    }
+    revealBody();
+  }
+  window.applyTheme = function (t) {
+    if (!document.body) { pendingTheme = t; return; }
+    applyThemeNow(t);
+  };
+
+  function call(name) {
+    if (window[name]) {
+      try { return window[name].apply(null, Array.prototype.slice.call(arguments, 1)); }
+      catch (e) { return Promise.reject(e); }
+    }
+    return Promise.reject(new Error('no binding: ' + name));
+  }
+
+  function wireClose() {
+    var ids = ['btn-close','btn-err-exit','btn-self-exit','btn-done-close'];
+    ids.forEach(function(id){
+      var el = document.getElementById(id);
+      if (el) el.addEventListener('click', function() { call('exitApp'); });
+    });
+  }
+  function wireDrag() {
+    var bar = document.querySelector('.topbar');
+    if (!bar) return;
+    bar.addEventListener('mousedown', function(e) {
+      if (e.button !== 0) return;
+      if (e.target.closest('.winbtn')) return;
+      e.preventDefault();
+      call('startDrag');
+    });
+  }
+
+  function updateTosScroll() {
+    var card  = document.getElementById('tos-body');
+    var pill  = document.getElementById('tos-progress-pill');
+    var btn   = document.getElementById('btn-agree');
+    var hint  = document.getElementById('tos-hint');
+    if (!card || !pill || !btn) return;
+    var max = Math.max(1, card.scrollHeight - card.clientHeight);
+    var pct = Math.max(0, Math.min(1, card.scrollTop / max));
+    pill.textContent = Math.round(pct * 100) + '%';
+    var atBottom = pct >= 0.985 || max < 8;
+    if (atBottom) {
+      pill.classList.add('done');
+      btn.disabled = false;
+      btn.textContent = 'I Agree';
+      if (hint) hint.style.display = 'none';
+    } else {
+      pill.classList.remove('done');
+      btn.disabled = true;
+      btn.textContent = Math.round(pct * 100) + '% read';
+      if (hint) hint.style.display = '';
+    }
+  }
+  function wireTos() {
+    var card  = document.getElementById('tos-body');
+    var agree = document.getElementById('btn-agree');
+    var decline = document.getElementById('btn-decline');
+    if (card) card.addEventListener('scroll', updateTosScroll);
+    if (agree) agree.addEventListener('click', function() {
+      if (agree.disabled) return;
+      call('agreeTos');
+    });
+    if (decline) decline.addEventListener('click', function() { call('declineTos'); });
+
+    setTimeout(updateTosScroll, 0);
+  }
+
+  var pinCells = [];
+  function showPinError(msg) {
+    var err = document.getElementById('pin-error');
+    var box = document.getElementById('pin-cells');
+    if (!err || !box) return;
+    if (msg) { err.textContent = msg; err.classList.add('show'); box.classList.add('error'); }
+    else     { err.textContent = '';  err.classList.remove('show'); box.classList.remove('error'); }
+  }
+  function pinValue() { return pinCells.map(function(c){ return c.value; }).join(''); }
+  function submitPin() {
+    var v = pinValue();
+    if (!/^\d{8}$/.test(v)) { showPinError(window.__pinErrFormat || 'PIN must be exactly 8 digits.'); return; }
+    showPinError('');
+    pinCells.forEach(function(c){ c.disabled = true; });
+    call('submitPin', v).then(function(ok) {
+      if (ok === false || ok === 'false') {
+        pinCells.forEach(function(c){ c.disabled = false; });
+        showPinError(window.__pinErrNotfound || 'Session not found. Check the PIN and try again.');
+        setTimeout(function() {
+          pinCells.forEach(function(c){ c.value = ''; c.classList.remove('filled'); });
+          showPinError('');
+          if (pinCells[0]) pinCells[0].focus();
+        }, 700);
+      } else {
+
+        var box = document.getElementById('pin-cells');
+        if (box) box.classList.add('success');
+      }
+    }).catch(function() {
+      pinCells.forEach(function(c){ c.disabled = false; });
+    });
+  }
+  function fillFromString(str, startIdx) {
+    var digits = (str || '').replace(/\D/g, '');
+    var n = pinCells.length, i = startIdx || 0, j = 0;
+    while (i < n && j < digits.length) {
+      pinCells[i].value = digits[j];
+      pinCells[i].classList.add('filled');
+      i++; j++;
+    }
+
+    var focusIdx = Math.min(n - 1, (startIdx || 0) + digits.length);
+    if (focusIdx < n) pinCells[focusIdx].focus();
+    if (pinValue().length === 8) submitPin();
+  }
+  function wirePin() {
+    pinCells = Array.prototype.slice.call(document.querySelectorAll('.pin-cell'));
+    pinCells.forEach(function(cell, i) {
+      cell.addEventListener('focus', function() { cell.select(); showPinError(''); });
+      cell.addEventListener('input', function() {
+        var v = cell.value;
+        cell.value = '';
+        cell.classList.remove('filled');
+        if (!v) return;
+
+        if (v.length > 1) { fillFromString(v, i); return; }
+        if (!/\d/.test(v)) return;
+        cell.value = v;
+        cell.classList.add('filled');
+        if (i + 1 < pinCells.length) pinCells[i + 1].focus();
+        else if (pinValue().length === 8) submitPin();
+      });
+      cell.addEventListener('keydown', function(e) {
+        if (e.key === 'Backspace') {
+          if (cell.value) {
+            cell.value = ''; cell.classList.remove('filled');
+          } else if (i > 0) {
+            pinCells[i - 1].focus();
+            pinCells[i - 1].value = '';
+            pinCells[i - 1].classList.remove('filled');
+          }
+          showPinError('');
+          e.preventDefault();
+        } else if (e.key === 'ArrowLeft'  && i > 0)               { pinCells[i - 1].focus(); e.preventDefault(); }
+        else if  (e.key === 'ArrowRight' && i < pinCells.length-1){ pinCells[i + 1].focus(); e.preventDefault(); }
+        else if  (e.key === 'Enter')                              { submitPin(); e.preventDefault(); }
+      });
+      cell.addEventListener('paste', function(e) {
+        e.preventDefault();
+        var t = ((e.clipboardData || window.clipboardData).getData('text') || '');
+        fillFromString(t, 0);
+      });
+    });
+  }
+
+
+
+  var lastScannerStatus = '';
+  function setScannerStatus(text) {
+    var el = document.getElementById('scanner-status');
+    if (!el) return;
+    if (text === lastScannerStatus) return;
+    lastScannerStatus = text;
+    el.classList.add('flip');
+    setTimeout(function() {
+      el.textContent = text;
+      el.classList.remove('flip');
+    }, 180);
+  }
+
+  var DONE_SECONDS = 10;
+
+  var DONE_CIRCUMFERENCE = 100.53;
+  var doneStartedAt = 0;
+  function startDoneCountdown() {
+    if (doneStartedAt) return;
+    doneStartedAt = Date.now();
+    var totalMs = DONE_SECONDS * 1000;
+
+    function tick() {
+      var elapsed = Date.now() - doneStartedAt;
+      var remaining = Math.max(0, totalMs - elapsed);
+      var secsShown = Math.max(0, Math.ceil(remaining / 1000));
+
+      var txt = document.getElementById('countdown-text');
+      if (txt) txt.textContent = secsShown;
+      var prog = document.querySelector('.countdown-progress');
+      if (prog) {
+        prog.style.strokeDasharray = String(DONE_CIRCUMFERENCE);
+        var frac = Math.max(0, remaining / totalMs);
+        prog.style.strokeDashoffset = (DONE_CIRCUMFERENCE * (1 - frac)).toFixed(2);
+      }
+
+      if (remaining <= 0) return;
+      setTimeout(tick, 100);
+    }
+    tick();
+  }
+
+  function init() {
+    wireClose(); wireTos(); wirePin(); wireDrag();
+    if (pendingTheme) { applyThemeNow(pendingTheme); pendingTheme = null; }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

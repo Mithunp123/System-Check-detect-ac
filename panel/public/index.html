@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>detect.local — Forensic Scanner Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #090b0a;
+      --surface: #0f1211;
+      --surface-raised: #151918;
+      --surface-sunk: #0c0e0d;
+      --surface-hover: #191e1c;
+      --line: #1d2220;
+      --line-strong: #2a322f;
+      --line-accent: rgba(35, 238, 117, 0.25);
+      --text: #edf2ef;
+      --text-secondary: #9aa59f;
+      --text-muted: #66706b;
+      --text-inverse: #06100a;
+      --accent: #23ee75;
+      --accent-hover: #42f38a;
+      --accent-dim: rgba(35, 238, 117, 0.10);
+      --accent-dimmer: rgba(35, 238, 117, 0.05);
+      --danger: #f4525c;
+      --danger-dim: rgba(244, 82, 92, 0.10);
+      --warn: #f0a92e;
+      --warn-dim: rgba(240, 169, 46, 0.10);
+      --info: #47a6f5;
+      --info-dim: rgba(71, 166, 245, 0.10);
+      --topbar-h: 58px;
+      --sidebar-w: 240px;
+      --sidebar-w-collapsed: 68px;
+      --content-max: 1320px;
+      --r-sm: 6px;
+      --r-md: 8px;
+      --r-lg: 12px;
+      --r-pill: 999px;
+      --sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    html { font-size: 14px; color-scheme: dark; }
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    body.sidebar-collapsed { --sidebar-cur: var(--sidebar-w-collapsed); }
+    body:not(.sidebar-collapsed) { --sidebar-cur: var(--sidebar-w); }
+
+    /* ── Top Navbar ───────────────────────────────────────────────────── */
+    .navbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: var(--topbar-h);
+      background: rgba(15, 18, 17, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 100;
+    }
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      cursor: pointer;
+      user-select: none;
+    }
+    .nav-brand .g { color: var(--accent); }
+    .nav-brand .w { color: var(--text); }
+    .nav-right { display: flex; align-items: center; gap: 20px; }
+    .nav-links { display: flex; align-items: center; gap: 18px; }
+    .nav-link {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-family: var(--sans);
+      font-size: 0.93rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+    .nav-link:hover, .nav-link.active { color: var(--text); }
+    .nav-buttons { display: flex; align-items: center; gap: 10px; }
+
+    /* ── Sidebar ──────────────────────────────────────────────────────── */
+    .sidebar {
+      position: fixed;
+      top: var(--topbar-h);
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-cur);
+      background: var(--surface);
+      border-right: 1px solid var(--line);
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      transition: width 0.18s ease;
+      z-index: 90;
+    }
+    .sidebar-top { display: flex; justify-content: flex-end; padding: 0 2px 10px; }
+    .sidebar-toggle {
+      width: 28px; height: 28px;
+      border-radius: var(--r-sm);
+      background: var(--surface-raised);
+      border: 1px solid var(--line);
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .sidebar-toggle:hover { color: var(--text); border-color: var(--line-strong); }
+    body.sidebar-collapsed .sidebar-toggle svg { transform: rotate(180deg); }
+
+    .sb-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 9px 12px;
+      border-radius: var(--r-md);
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: var(--sans);
+      font-size: 0.93rem;
+      font-weight: 500;
+      cursor: pointer;
+      width: 100%;
+      text-align: left;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
+    }
+    .sb-item:hover { background: var(--surface-hover); color: var(--text); }
+    .sb-item.active { background: var(--accent-dimmer); color: var(--accent); }
+    .sb-item.active::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 8px; bottom: 8px;
+      width: 2.5px;
+      background: var(--accent);
+      border-radius: 2px;
+    }
+    .sb-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .sb-pill {
+      margin-left: auto;
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      padding: 1px 7px;
+      border-radius: var(--r-pill);
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid var(--line-accent);
+    }
+    .sb-count {
+      margin-left: auto;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+    body.sidebar-collapsed .sb-label,
+    body.sidebar-collapsed .sb-pill,
+    body.sidebar-collapsed .sb-count { display: none; }
+    body.sidebar-collapsed .sb-item { justify-content: center; padding: 10px; }
+    .sidebar-divider { height: 1px; background: var(--line); margin: 10px 6px; }
+
+    /* ── Main Content ─────────────────────────────────────────────────── */
+    .main-content {
+      margin-top: var(--topbar-h);
+      margin-left: var(--sidebar-cur);
+      padding: 28px 36px 56px;
+      transition: margin-left 0.18s ease;
+    }
+    .page-inner { max-width: var(--content-max); margin: 0 auto; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* ── Buttons, Inputs, Badges, Cards ───────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 16px;
+      border-radius: var(--r-sm);
+      border: 1px solid transparent;
+      font-family: var(--sans);
+      font-size: 0.92rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-sm { height: 30px; padding: 0 12px; font-size: 0.84rem; }
+    .btn-block { width: 100%; }
+    .btn-primary { background: var(--accent); color: var(--text-inverse); font-weight: 600; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: var(--surface-raised); border-color: var(--line-strong); color: var(--text-secondary); }
+    .btn-secondary:hover { background: var(--surface-hover); color: var(--text); }
+    .btn-danger { background: transparent; border-color: rgba(244, 82, 92, 0.32); color: var(--danger); }
+    .btn-danger:hover { background: var(--danger-dim); }
+
+    .input, .select, .textarea {
+      width: 100%;
+      background: var(--surface-sunk);
+      border: 1px solid var(--line);
+      border-radius: var(--r-sm);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 0.93rem;
+      padding: 0 12px;
+      height: 36px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .textarea {
+      height: auto;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      line-height: 1.6;
+      resize: vertical;
+    }
+    .input:focus, .select:focus, .textarea:focus { border-color: var(--accent); }
+    .input::placeholder { color: var(--text-muted); }
+    .mono { font-family: var(--mono); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: var(--r-pill);
+      font-size: 0.78rem;
+      font-weight: 500;
+      line-height: 18px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface-raised);
+      color: var(--text-secondary);
+    }
+    .badge.ok { background: var(--accent-dim); color: var(--accent); border-color: rgba(35,238,117,0.28); }
+    .badge.danger { background: var(--danger-dim); color: var(--danger); border-color: rgba(244,82,92,0.28); }
+    .badge.warn { background: var(--warn-dim); color: var(--warn); border-color: rgba(240,169,46,0.28); }
+    .badge.info { background: var(--info-dim); color: var(--info); border-color: rgba(71,166,245,0.28); }
+    .badge.dashed { border-style: dashed; background: transparent; color: var(--text-muted); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+    }
+    .card.accent-outline { border-color: var(--line-accent); }
+    .card-header {
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .card-title svg { color: var(--accent); width: 16px; height: 16px; }
+    .card-body { padding: 22px; }
+
+    /* ── Welcome Header & Dashboard Grid ──────────────────────────────── */
+    .welcome-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .welcome-header h1 {
+      font-size: 1.65rem;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+    }
+    .welcome-header h1 span { color: var(--accent); }
+    .welcome-chips { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+    .step-box {
+      background: var(--surface-sunk);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 13px 15px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+    .step-box:last-child { margin-bottom: 0; }
+    .step-num {
+      width: 24px; height: 24px;
+      border-radius: 50%;
+      background: var(--surface-raised);
+      border: 1px solid var(--line-strong);
+      color: var(--text-secondary);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .step-box h4 { font-size: 0.94rem; font-weight: 600; margin-bottom: 2px; }
+    .step-box p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; }
+
+    .pin-banner {
+      background: var(--surface-sunk);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-md);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 12px 0;
+    }
+    .pin-banner .val {
+      font-family: var(--mono);
+      font-size: 1.3rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    /* ── Tables ───────────────────────────────────────────────────────── */
+    .table-wrap {
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      overflow-x: auto;
+      background: var(--surface);
+    }
+    table.data-table { width: 100%; border-collapse: collapse; }
+    table.data-table th {
+      background: var(--surface-sunk);
+      padding: 11px 18px;
+      text-align: left;
+      font-size: 0.76rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--line);
+    }
+    table.data-table td {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--line);
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+    }
+    table.data-table tr:last-child td { border-bottom: none; }
+    table.data-table tbody tr { cursor: pointer; transition: background 0.12s; }
+    table.data-table tbody tr:hover { background: var(--surface-hover); }
+
+    /* ── Scan Results Report ──────────────────────────────────────────── */
+    .xs-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .xs-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .xs-title-row h2 { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
+    .xs-sub { color: var(--text-muted); font-size: 0.92rem; margin-top: 4px; }
+
+    .xs-verdict {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+    .xs-verdict-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
+    .xs-kpi { padding: 20px 22px; border-right: 1px solid var(--line); }
+    .xs-kpi:last-child { border-right: none; }
+    .xs-kpi-label {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 0.75rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 8px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .dot.danger { background: var(--danger); }
+    .dot.warn { background: var(--warn); }
+    .dot.info { background: var(--info); }
+    .dot.muted { background: var(--text-muted); }
+    .xs-kpi-num { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .xs-kpi-num.danger { color: var(--danger); }
+    .xs-kpi-num.warn { color: var(--warn); }
+    .xs-kpi-sub { font-size: 0.84rem; color: var(--text-muted); margin-top: 4px; }
+
+    .xs-bar { display: flex; height: 4px; width: 100%; background: var(--surface-sunk); }
+    .xs-bar-seg { height: 100%; transition: width 0.3s ease; }
+    .xs-bar-seg.danger { background: var(--danger); }
+    .xs-bar-seg.warn { background: var(--warn); }
+    .xs-bar-seg.info { background: var(--info); }
+    .xs-bar-seg.clean { background: var(--accent); }
+
+    .xs-facts {
+      background: var(--surface-sunk);
+      border-top: 1px solid var(--line);
+      padding: 12px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 26px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+    }
+    .xs-facts span { color: var(--text-muted); }
+    .xs-facts strong { color: var(--text); font-weight: 500; margin-left: 6px; }
+
+    .xs-jump { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .jump-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 13px; border-radius: var(--r-pill);
+      background: var(--surface); border: 1px solid var(--line);
+      color: var(--text-secondary); font-size: 0.85rem; font-weight: 500; cursor: pointer;
+    }
+    .jump-pill:hover { border-color: var(--line-strong); color: var(--text); }
+    .jump-pill .cnt {
+      font-family: var(--mono); font-size: 0.76rem;
+      padding: 1px 7px; border-radius: var(--r-pill);
+      background: var(--surface-raised); color: var(--text-muted);
+    }
+
+    .xs-filters { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+    .filter-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 13px; border-radius: var(--r-pill);
+      background: var(--surface); border: 1px solid var(--line-strong);
+      color: var(--text); font-size: 0.85rem; cursor: pointer;
+    }
+    .filter-pill[aria-pressed="false"] { opacity: 0.45; }
+
+    .xs-section {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .xs-section.primary { border-color: var(--line-strong); }
+    .xs-sec-head {
+      background: var(--surface-sunk);
+      padding: 14px 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      cursor: pointer; user-select: none;
+    }
+    .xs-section.primary .xs-sec-head { background: var(--surface-raised); }
+    .xs-sec-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .xs-sec-left h3 { font-size: 1rem; font-weight: 600; }
+    .xs-sec-sub { font-size: 0.85rem; color: var(--text-muted); }
+    .xs-sec-body { padding: 14px 18px; display: flex; flex-direction: column; gap: 9px; }
+    .xs-section.collapsed .xs-sec-body { display: none; }
+
+    .xs-item {
+      background: var(--surface-sunk);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--line-strong);
+      border-radius: var(--r-md);
+      padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 14px; flex-wrap: wrap;
+    }
+    .xs-item.danger { border-left-color: var(--danger); }
+    .xs-item.warn { border-left-color: var(--warn); }
+    .xs-item.info { border-left-color: var(--info); }
+    .xs-item-title { font-size: 0.93rem; font-weight: 500; color: var(--text); }
+    .xs-item-detail { font-family: var(--mono); font-size: 0.82rem; color: var(--text-secondary); margin-top: 3px; word-break: break-all; }
+    .xs-item-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+    .xs-item-time { font-family: var(--mono); font-size: 0.78rem; color: var(--text-muted); }
+
+    .yara-workspace { display: grid; grid-template-columns: 260px 1fr; gap: 18px; min-height: 460px; }
+    .rule-item {
+      padding: 10px 12px; border-radius: var(--r-md); border: 1px solid transparent;
+      cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.9rem; color: var(--text-secondary);
+    }
+    .rule-item:hover { background: var(--surface-hover); color: var(--text); }
+    .rule-item.active { background: var(--accent-dimmer); border-color: var(--line-accent); color: var(--accent); }
+
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .mod-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 15px 16px;
+    }
+    .mod-card h4 { font-size: 0.95rem; font-weight: 600; margin-bottom: 4px; color: var(--text); }
+    .mod-card p { font-size: 0.84rem; color: var(--text-muted); line-height: 1.5; }
+
+    .terminal-box {
+      background: #070808;
+      border: 1px solid var(--line);
+      border-radius: var(--r-md);
+      padding: 14px 16px;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      max-height: 280px;
+      overflow-y: auto;
+      margin-top: 12px;
+    }
+
+    .theme-preview-box { border-radius: var(--r-lg); padding: 22px; border: 1px solid var(--line-strong); }
+    .progress-track { height: 6px; background: var(--surface-sunk); border: 1px solid var(--line); border-radius: var(--r-pill); overflow: hidden; margin: 8px 0; }
+    .progress-fill { height: 100%; background: var(--accent); transition: width 0.35s ease; }
+
+    .toast-wrap { position: fixed; bottom: 20px; right: 20px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+    .toast {
+      background: var(--surface-raised); border: 1px solid var(--line-strong);
+      border-radius: var(--r-md); padding: 11px 16px; font-size: 0.9rem; color: var(--text);
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    .toast.ok { border-color: var(--line-accent); }
+    .toast.danger { border-color: rgba(244,82,92,0.45); color: var(--danger); }
+
+    @media (max-width: 1040px) {
+      .dashboard-grid, .xs-verdict-grid, .yara-workspace { grid-template-columns: 1fr; }
+      .xs-kpi { border-right: none; border-bottom: 1px solid var(--line); }
+      .nav-links { display: none; }
+    }
+    @media (max-width: 720px) {
+      .main-content { padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-brand" onclick="navigate('panel')">
+      <span class="g">detect</span><span class="w">.local</span>
+    </div>
+    <div class="nav-right">
+      <div class="nav-links">
+        <button class="nav-link" onclick="navigate('scanner')">Scanner</button>
+        <button class="nav-link" onclick="navigate('tools')">Free Tools</button>
+        <button class="nav-link" onclick="navigate('docs')">Docs</button>
+        <button class="nav-link" onclick="navigate('privacy')">Privacy Policy</button>
+        <button class="nav-link" onclick="navigate('tos')">TOS</button>
+      </div>
+      <div class="nav-buttons">
+        <span class="badge ok" id="server-pill"><span class="dot" style="background:var(--accent)"></span>:3000 · Online</span>
+        <button class="btn btn-primary btn-sm" onclick="navigate('panel')">Dashboard</button>
+      </div>
+    </div>
+  </header>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+      <button class="sidebar-toggle" onclick="toggleSidebar()" title="Collapse sidebar">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+    </div>
+
+    <button class="sb-item active" data-route="panel" onclick="navigate('panel')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span class="sb-label">Dashboard</span>
+    </button>
+    <button class="sb-item" data-route="sessions" onclick="navigate('sessions')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      <span class="sb-label">Saved Scans</span>
+      <span class="sb-count" id="sb-sessions-count">0</span>
+    </button>
+    <button class="sb-item" data-route="strings" onclick="navigate('strings')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span class="sb-label">Custom Strings/Hashes</span>
+      <span class="sb-count" id="sb-strings-count">0</span>
+    </button>
+    <button class="sb-item" data-route="yara" onclick="navigate('yara')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      <span class="sb-label">YARA Rules</span>
+    </button>
+    <button class="sb-item" data-route="style" onclick="navigate('style')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+      <span class="sb-label">Theme Designer</span>
+      <span class="sb-pill">LIVE</span>
+    </button>
+    <button class="sb-item" data-route="api" onclick="navigate('api')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+      <span class="sb-label">API</span>
+    </button>
+
+    <div class="sidebar-divider"></div>
+
+    <button class="sb-item" data-route="scanner" onclick="navigate('scanner')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span class="sb-label">Scanner &amp; Modules</span>
+    </button>
+    <button class="sb-item" data-route="tools" onclick="navigate('tools')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      <span class="sb-label">Free Tools</span>
+    </button>
+    <button class="sb-item" data-route="docs" onclick="navigate('docs')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <span class="sb-label">Docs</span>
+    </button>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-inner">
+
+      <!-- ══ VIEW: DASHBOARD ══════════════════════════════════════════════ -->
+      <section class="view active" id="view-panel">
+        <div class="welcome-header">
+          <div>
+            <h1>Welcome back, <span>Operator</span></h1>
+            <div class="welcome-chips">
+              <span class="badge ok">Local Licence Active</span>
+              <span class="badge dashed">127.0.0.1:3000</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-secondary" onclick="navigate('sessions')">Saved Scans (<span id="dash-saved-cnt">0</span>)</button>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <div class="card accent-outline">
+            <div class="card-header">
+              <div class="card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+                Generate Session
+              </div>
+              <span class="badge info mono" id="active-exe-badge">detect-????????.exe</span>
+            </div>
+            <div class="card-body">
+              <div style="display:grid;grid-template-columns:1fr 165px;gap:10px;margin-bottom:10px">
+                <input class="input" id="label-input" type="text" placeholder="Session Label (e.g. Player #14)" maxlength="48" />
+                <select class="select" id="game-select">
+                  <option value="fivem">FiveM (fm)</option>
+                  <option value="minecraft">Minecraft (mc)</option>
+                  <option value="roblox">Roblox (rb)</option>
+                  <option value="cs">Counter-Strike (cs)</option>
+                  <option value="rust">Rust (ru)</option>
+                  <option value="fortnite">Fortnite (fn)</option>
+                  <option value="cod">Call of Duty (cod)</option>
+                  <option value="dayz">DayZ (dz)</option>
+                  <option value="siege">R6 Siege (r6)</option>
+                  <option value="gmod">Garry's Mod (gm)</option>
+                  <option value="freefire">Free Fire (ff)</option>
+                </select>
+              </div>
+              <div class="pin-banner">
+                <span class="val" id="generated-pin-display">---- ----</span>
+                <div style="display:flex;gap:6px">
+                  <button class="btn btn-secondary btn-sm" onclick="copyGeneratedPin()">Copy PIN</button>
+                  <button class="btn btn-primary btn-sm" onclick="downloadExe()">Download .exe</button>
+                </div>
+              </div>
+              <div id="game-build-status" style="font-size:0.8rem;color:var(--text-muted);margin:-2px 0 12px;display:flex;justify-content:space-between;align-items:center">
+                <span id="gbs-text">Checking build status...</span>
+                <button class="btn btn-secondary btn-sm" id="gbs-btn" style="display:none;height:24px;padding:0 10px;font-size:0.78rem" onclick="buildSelectedGame()">Build Variant</button>
+              </div>
+              <button class="btn btn-primary btn-block" id="generate-btn" onclick="generatePinAction()">Generate Session</button>
+              <div style="display:flex;gap:8px;margin-top:10px">
+                <input class="input mono" id="custom-pin-input" type="text" placeholder="Custom 8-digit PIN" maxlength="8" inputmode="numeric" />
+                <button class="btn btn-secondary" onclick="addCustomPin()">Register</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                How Scanning Works
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="step-box">
+                <span class="step-num">1</span>
+                <div><h4>Generate a Session</h4><p>Click "Generate Session" to create a unique 8-digit PIN for your target game.</p></div>
+              </div>
+              <div class="step-box">
+                <span class="step-num">2</span>
+                <div><h4>Download &amp; Run Scanner</h4><p>Download <span class="mono">detect-&lt;PIN&gt;.exe</span> and run as Administrator. It extracts the PIN automatically.</p></div>
+              </div>
+              <div class="step-box">
+                <span class="step-num">3</span>
+                <div><h4>Review &amp; Export Report</h4><p>Monitor live 13-stage progress below, inspect categorized findings, and export PDF or JSON.</p></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="report-empty" class="card" style="padding:40px 24px;text-align:center;color:var(--text-muted)">
+          Generate a session above or select one from <strong style="color:var(--text);cursor:pointer" onclick="navigate('sessions')">Saved Scans</strong> to view live progress and the forensic Scan Results report.
+        </div>
+
+        <div id="report-container" style="display:none">
+          <div class="xs-head">
+            <div>
+              <div class="xs-title-row">
+                <h2>Scan Results</h2>
+                <span class="badge" id="rep-game">FIVEM</span>
+                <span class="badge" id="rep-status">Waiting</span>
+                <span class="mono" style="color:var(--text-muted);font-size:0.88rem" id="rep-pin">PIN 00000000</span>
+              </div>
+              <div class="xs-sub" id="rep-sub">Forensic analysis of everything the scanner recorded on this machine.</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-primary btn-sm" onclick="downloadExe(selectedPin)">Download .exe</button>
+              <button class="btn btn-secondary btn-sm" id="btn-sim-flagged" onclick="simulateScan(false)">Simulate Flagged</button>
+              <button class="btn btn-secondary btn-sm" id="btn-sim-clean" onclick="simulateScan(true)">Simulate Clean</button>
+              <button class="btn btn-secondary btn-sm" onclick="exportSessionPdf()">Export PDF</button>
+              <button class="btn btn-secondary btn-sm" onclick="exportSessionJson()">Export JSON</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteSession()">Delete</button>
+            </div>
+          </div>
+
+          <div id="live-progress-card" class="card" style="margin-bottom:16px;display:none">
+            <div class="card-body" style="padding:16px 22px">
+              <div style="display:flex;justify-content:space-between;font-size:0.9rem">
+                <span id="live-stage-text" style="color:var(--text-secondary)">Initializing...</span>
+                <span class="mono" style="color:var(--accent)" id="live-pct">0%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" id="live-fill" style="width:0%"></div></div>
+            </div>
+          </div>
+
+          <div class="xs-verdict">
+            <div class="xs-verdict-grid">
+              <div class="xs-kpi">
+                <div class="xs-kpi-label"><span class="dot danger"></span>DETECTIONS</div>
+                <div class="xs-kpi-num danger" id="v-detections">0</div>
+                <div class="xs-kpi-sub">Confirmed cheat evidence</div>
+              </div>
+              <div class="xs-kpi">
+                <div class="xs-kpi-label"><span class="dot warn"></span>WARNINGS</div>
+                <div class="xs-kpi-num warn" id="v-warnings">0</div>
+                <div class="xs-kpi-sub">Needs a human decision</div>
+              </div>
+              <div class="xs-kpi">
+                <div class="xs-kpi-label"><span class="dot info"></span>INFORMATION</div>
+                <div class="xs-kpi-num" id="v-info">0</div>
+                <div class="xs-kpi-sub">Context, not evidence</div>
+              </div>
+              <div class="xs-kpi">
+                <div class="xs-kpi-label"><span class="dot muted"></span>TOTAL ENTRIES</div>
+                <div class="xs-kpi-num" id="v-total">0</div>
+                <div class="xs-kpi-sub">Across all categories</div>
+              </div>
+            </div>
+            <div class="xs-bar" id="v-bar"></div>
+            <div class="xs-facts" id="v-facts"></div>
+          </div>
+
+          <div class="xs-jump" id="xs-jump"></div>
+
+          <div class="xs-filters">
+            <button class="filter-pill" aria-pressed="true" onclick="toggleSev('DETECTION', this)"><span class="dot danger"></span>Detections</button>
+            <button class="filter-pill" aria-pressed="true" onclick="toggleSev('WARNING', this)"><span class="dot warn"></span>Warnings</button>
+            <button class="filter-pill" aria-pressed="true" onclick="toggleSev('INFO', this)"><span class="dot info"></span>Info</button>
+          </div>
+
+          <div id="xs-sections"></div>
+        </div>
+      </section>
+
+      <!-- ══ VIEW: SAVED SCANS ════════════════════════════════════════════ -->
+      <section class="view" id="view-sessions">
+        <div class="welcome-header">
+          <div>
+            <h1>Saved Scans</h1>
+            <div class="xs-sub">Select any session row to open its full forensic Scan Results report.</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input class="input" id="search-input" type="text" placeholder="Filter PIN or label..." oninput="renderSessionsTable()" style="width:230px" />
+            <button class="btn btn-primary" onclick="navigate('panel')">+ New Session</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>PIN</th><th>Label</th><th>Game</th><th>Status</th><th>Flags</th><th>Stage</th><th>Created</th></tr>
+            </thead>
+            <tbody id="sessions-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ══ VIEW: CUSTOM STRINGS / HASHES ════════════════════════════════ -->
+      <section class="view" id="view-strings">
+        <div class="welcome-header">
+          <div>
+            <h1>Custom Strings &amp; Hashes</h1>
+            <div class="xs-sub">Served live to connected scanners via <span class="mono">/auth/user/strings/getstrings/:pin</span>.</div>
+          </div>
+        </div>
+        <div class="dashboard-grid">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Your Custom Strings/Hashes</div></div>
+            <div class="card-body" style="padding:0">
+              <div id="strings-empty" style="padding:32px;text-align:center;color:var(--text-muted)">No custom strings configured yet.</div>
+              <table class="data-table" id="strings-table" style="display:none">
+                <thead><tr><th>Process / Service</th><th>Type</th><th>Value</th><th></th></tr></thead>
+                <tbody id="strings-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Add New String / Hash</div></div>
+            <div class="card-body">
+              <div style="margin-bottom:14px">
+                <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase">Process / Service Name</label>
+                <select class="select" id="str-process">
+                  <option>Explorer.exe</option><option>DPS</option><option>Diagtrack</option><option>Amcache</option>
+                  <option>Dnscache</option><option>Sysmain</option><option>PcaSvc</option><option>Lsass.exe</option>
+                  <option>powershell.exe</option><option>Minecraft - Javaw.exe</option><option>Roblox - RobloxPlayerBeta.exe</option>
+                  <option>FiveM</option><option>Discord</option><option>Chrome</option>
+                </select>
+              </div>
+              <div style="margin-bottom:14px">
+                <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase">Match Type</label>
+                <select class="select" id="str-kind">
+                  <option value="string">Memory / Artifact String</option>
+                  <option value="sha1">SHA-1 File Hash</option>
+                  <option value="sha256">SHA-256 File Hash</option>
+                </select>
+              </div>
+              <div style="margin-bottom:16px">
+                <label style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase">String or Hash Value</label>
+                <input class="input mono" id="str-value" type="text" placeholder="e.g. loader_x64.exe or SHA-1" />
+              </div>
+              <button class="btn btn-primary btn-block" onclick="addCustomString()">Add Custom String</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ VIEW: YARA RULES ═════════════════════════════════════════════ -->
+      <section class="view" id="view-yara">
+        <div class="welcome-header">
+          <div>
+            <h1>YARA Rules</h1>
+            <div class="xs-sub">Manage local YARA signatures for binary and memory scanning.</div>
+          </div>
+          <button class="btn btn-primary" onclick="newYaraRule()">+ New Rule</button>
+        </div>
+        <div class="yara-workspace">
+          <div class="card" style="padding:14px">
+            <div style="font-size:0.78rem;font-weight:600;color:var(--text-muted);padding:4px 8px 10px">YOUR RULES</div>
+            <div id="yara-list"></div>
+          </div>
+          <div class="card" style="display:flex;flex-direction:column">
+            <div class="card-header">
+              <input class="input mono" id="yara-name" type="text" placeholder="Rule Name" style="max-width:300px" />
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-danger btn-sm" onclick="deleteYaraRule()">Delete</button>
+                <button class="btn btn-primary btn-sm" onclick="saveYaraRule()">Save Rule</button>
+              </div>
+            </div>
+            <div class="card-body" style="flex:1">
+              <textarea class="textarea" id="yara-content" rows="16" placeholder="rule Example { condition: true }"></textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ VIEW: THEME DESIGNER ═════════════════════════════════════════ -->
+      <section class="view" id="view-style">
+        <div class="welcome-header">
+          <div>
+            <h1>Theme Designer</h1>
+            <div class="xs-sub">Customize the WebView2 scanner UI theme served at <span class="mono">/auth/api/style/:pin/:game</span>.</div>
+          </div>
+          <button class="btn btn-primary" onclick="saveTheme()">Save &amp; Apply Theme</button>
+        </div>
+        <div class="dashboard-grid">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Palette Tokens</div></div>
+            <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+              <div><label class="xs-sub">Window Title</label><input class="input" id="th-title" type="text" oninput="updateThemePreview()" /></div>
+              <div><label class="xs-sub">Accent</label><input class="input mono" id="th-accent" type="color" style="padding:3px" oninput="updateThemePreview()" /></div>
+              <div><label class="xs-sub">Background</label><input class="input mono" id="th-bg" type="color" style="padding:3px" oninput="updateThemePreview()" /></div>
+              <div><label class="xs-sub">Card Surface</label><input class="input mono" id="th-card" type="color" style="padding:3px" oninput="updateThemePreview()" /></div>
+              <div><label class="xs-sub">Primary Text</label><input class="input mono" id="th-fg" type="color" style="padding:3px" oninput="updateThemePreview()" /></div>
+              <div><label class="xs-sub">Danger</label><input class="input mono" id="th-danger" type="color" style="padding:3px" oninput="updateThemePreview()" /></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">What Players See Right Now</div></div>
+            <div class="card-body">
+              <div class="theme-preview-box" id="theme-preview">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+                  <span id="tp-title" style="font-weight:600">Detect Scanner</span>
+                  <span class="mono" style="font-size:0.8rem;opacity:0.7">PIN 1234 5678</span>
+                </div>
+                <div id="tp-card" style="padding:16px;border-radius:8px;margin-bottom:14px">
+                  <div style="font-weight:600;margin-bottom:4px">Scanning System Artifacts...</div>
+                  <div style="font-size:0.86rem;opacity:0.75">Stage 4/13 · Checking accessible memory</div>
+                </div>
+                <button id="tp-btn" class="btn btn-sm" style="font-weight:600">Agree &amp; Continue</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ VIEW: API ════════════════════════════════════════════════════ -->
+      <section class="view" id="view-api">
+        <div class="welcome-header"><div><h1>Local Scanner API</h1><div class="xs-sub">Compatible with <span class="mono">detect.ac</span> C++ scanner endpoints on <span class="mono">http://127.0.0.1:3000</span>.</div></div></div>
+        <div class="card">
+          <div class="card-body">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px">
+              <span class="badge mono">mc</span><span class="badge mono">fm</span><span class="badge mono">rm</span><span class="badge mono">cod</span>
+              <span class="badge mono">fn</span><span class="badge mono">dz</span><span class="badge mono">ru</span><span class="badge mono">gm</span>
+              <span class="badge mono">r6</span><span class="badge mono">ff</span><span class="badge mono">rb</span><span class="badge mono">cs</span>
+            </div>
+            <div class="xs-item info"><div><div class="xs-item-title">GET /auth/api/exists/:pin</div><div class="xs-item-detail">Validates 8-digit session PIN before starting scan</div></div><span class="badge info">200 / 404</span></div>
+            <div class="xs-item info" style="margin-top:9px"><div><div class="xs-item-title">POST /auth/api/scanning/start-scan/:pin</div><div class="xs-item-detail">Marks session active and initializes stage 1/13</div></div><span class="badge info">JSON</span></div>
+            <div class="xs-item info" style="margin-top:9px"><div><div class="xs-item-title">POST /auth/api/sessions/upload/:pin</div><div class="xs-item-detail">Decrypts AES-256-CBC log batch (key = PIN zero-padded to 32 bytes)</div></div><span class="badge ok">AES-256-CBC</span></div>
+            <div class="xs-item info" style="margin-top:9px"><div><div class="xs-item-title">POST /auth/api/scanning/complete</div><div class="xs-item-detail">Finalizes detections, warnings, metadata, and duration</div></div><span class="badge ok">COMPLETE</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ VIEW: SCANNER & MODULES ══════════════════════════════════════ -->
+      <section class="view" id="view-scanner">
+        <div class="welcome-header"><div><h1>Scanner &amp; Forensic Modules</h1><div class="xs-sub">75+ C++20 forensic modules under <span class="mono">detect/detections/</span> across 10 game variants.</div></div><button class="btn btn-primary" onclick="navigate('panel')">Open Dashboard</button></div>
+        <div class="card" style="margin-bottom:20px">
+          <div class="card-header"><div class="card-title">Built Scanner Executables (build/detect/)</div></div>
+          <div class="card-body" style="padding:0">
+            <table class="data-table">
+              <thead><tr><th>Game Variant</th><th>Binary</th><th>Status</th><th>Size</th><th>Action</th></tr></thead>
+              <tbody id="builds-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modules-grid">
+          <div class="mod-card"><h4>NTFS &amp; USN Journal</h4><p>usnjournal, usn_bypass_checks, usn_journal_modified, usn_journal_size, fat32_modification</p></div>
+          <div class="mod-card"><h4>Prefetch &amp; Execution</h4><p>prefetch_parser, prefetch_integrity, deleted_exe_pf, deleted_prefetch, executed_diffdrive, ran_with_modified_extension</p></div>
+          <div class="mod-card"><h4>BAM / DAM &amp; Registry</h4><p>bam_state_detection, deleted_bam_keys, cleaned_bam_and_installdate, deleted_registry_keys, autoruns_detection</p></div>
+          <div class="mod-card"><h4>Memory &amp; PE Injection</h4><p>pe_injection_detection, pe_injection_2, injected_dll, suspended_threads, dll_hijacking_detection, control_flow_guard</p></div>
+          <div class="mod-card"><h4>Hardware &amp; Bypass</h4><p>hardware (DMA/fusers), device_usb_removed, usb_bypass_registry, ahk_bypass, vhd_detection, vpn</p></div>
+          <div class="mod-card"><h4>Alt Accounts &amp; Identity</h4><p>discord_accounts, steam_alt_detection, mc_alts_detection, r6_alts, epic_alts</p></div>
+          <div class="mod-card"><h4>Browsers &amp; Scripts</h4><p>browser_detections (SQLite), powershell_detections, cmd_and_bat, lua_script_detection, ex_python_detection</p></div>
+          <div class="mod-card"><h4>Event Logs &amp; Security</h4><p>eventlog_cleared_detection, eventlog_bypass, windows_defender, test_signing, time_change_detection</p></div>
+        </div>
+      </section>
+
+      <!-- ══ VIEW: FREE TOOLS ═════════════════════════════════════════════ -->
+      <section class="view" id="view-tools">
+        <div class="welcome-header"><div><h1>Free Local Tools</h1><div class="xs-sub">Run diagnostics and manage the embedded WebView2 UI directly from the panel.</div></div></div>
+        <div class="card" style="margin-bottom:18px">
+          <div class="card-header">
+            <div class="card-title">End-to-End Pipeline Smoke Test</div>
+            <button class="btn btn-primary btn-sm" id="btn-smoke" onclick="runSmokeTest()">Run Smoke Test</button>
+          </div>
+          <div class="card-body">
+            <p style="color:var(--text-secondary)">Runs <span class="mono">node tools/panel_smoke_test.js</span> to verify PIN creation, stage updates, AES-256-CBC log upload, and result parsing.</p>
+            <div class="terminal-box" id="smoke-output">Click "Run Smoke Test" to execute...</div>
+          </div>
+        </div>
+        <div class="card"><div class="card-header"><div class="card-title">CLI Build &amp; UI Patcher Commands</div></div><div class="card-body">
+          <p style="margin-bottom:10px;color:var(--text-secondary)">Build a game variant: <span class="mono">xmake config -m release -p windows -a x64 --game=fivem &amp;&amp; xmake</span></p>
+          <p style="color:var(--text-secondary)">Extract / re-encode WebView2 UI: <span class="mono">node tools/patch_ui_html.js --extract</span> / <span class="mono">--from-file</span></p>
+        </div></div>
+      </section>
+
+      <!-- ══ VIEW: DOCS / PRIVACY / TOS ═══════════════════════════════════ -->
+      <section class="view" id="view-docs">
+        <div class="card"><div class="card-header"><div class="card-title">Architecture &amp; Detection Docs</div></div><div class="card-body" style="color:var(--text-secondary)">
+          <p style="margin-bottom:10px">See <span class="mono">docs/FRONTEND_ARCHITECTURE.md</span> and <span class="mono">ARCHITECTURE_AND_WORKFLOW.md</span> in the project root.</p>
+          <p>The C++20 scanner embeds an XOR-encrypted WebView2 UI (<span class="mono">detect/UI/webview_ui.cpp</span>), communicates with <span class="mono">127.0.0.1:3000</span> over HTTP/JSON, and uploads AES-256-CBC encrypted forensic logs keyed by the 8-digit session PIN.</p>
+        </div></div>
+      </section>
+
+      <section class="view" id="view-privacy">
+        <div class="card"><div class="card-header"><div class="card-title">Privacy Policy (Local Panel)</div></div><div class="card-body" style="color:var(--text-secondary)">
+          All sessions, custom strings, YARA rules, and decrypted logs remain 100% local under <span class="mono">panel/data/</span>.
+        </div></div>
+      </section>
+
+      <section class="view" id="view-tos">
+        <div class="card"><div class="card-header"><div class="card-title">Terms of Service</div></div><div class="card-body" style="color:var(--text-secondary)">
+          The scanner performs a read-only forensic check with Administrator privileges for the active 8-digit PIN session.
+        </div></div>
+      </section>
+
+    </div>
+  </main>
+
+  <div class="toast-wrap" id="toast-wrap"></div>
+
+  <script>
+    let sessions = [];
+    let selectedPin = null;
+    let selectedDetail = null;
+    let generatedPin = null;
+    let yaraRules = [];
+    let activeYaraId = null;
+    let buildsCache = [];
+    const sevFilter = { DETECTION: true, WARNING: true, INFO: true };
+
+    function navigate(route) {
+      const clean = String(route || 'panel').replace(/^\/+/, '').split('/')[0] || 'panel';
+      const valid = ['panel', 'sessions', 'strings', 'yara', 'style', 'api', 'scanner', 'tools', 'docs', 'privacy', 'tos'];
+      const r = valid.includes(clean) ? clean : 'panel';
+      if (window.location.pathname !== '/' + r) history.pushState({}, '', '/' + r);
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      const el = document.getElementById('view-' + r);
+      if (el) el.classList.add('active');
+      document.querySelectorAll('.sb-item[data-route]').forEach(b => b.classList.toggle('active', b.dataset.route === r));
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener('popstate', () => navigate(window.location.pathname));
+
+    function toggleSidebar() { document.body.classList.toggle('sidebar-collapsed'); }
+    function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function fmtPin(p) { return p ? p.slice(0,4) + ' ' + p.slice(4) : '---- ----'; }
+    function fmtTime(iso) { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', second:'2-digit' }) : '--'; }
+    function fmtDT(iso) { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toISOString().replace('T',' ').slice(0,19) : '--'; }
+    function fmtDur(ms) { if (typeof ms !== 'number' || ms < 0) return '--'; const s = Math.round(ms/1000); return s < 60 ? s + 's' : Math.floor(s/60) + 'm ' + (s%60) + 's'; }
+
+    function toast(msg, type = 'ok') {
+      const wrap = document.getElementById('toast-wrap');
+      const el = document.createElement('div');
+      el.className = 'toast ' + type;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    function statusBadge(s) {
+      if (s.status === 'completed' && s.detectionCount > 0) return { cls: 'danger', text: `${s.detectionCount} Flagged` };
+      if (s.status === 'completed') return { cls: 'ok', text: 'Clean' };
+      if (s.status === 'scanning') return { cls: 'info', text: 'Scanning' };
+      if (s.status === 'failed') return { cls: 'danger', text: 'Failed' };
+      return { cls: 'warn', text: 'Waiting' };
+    }
+
+    async function refreshSessions() {
+      try {
+        const r = await fetch('/panel/sessions');
+        if (!r.ok) return;
+        sessions = await r.json();
+        document.getElementById('sb-sessions-count').textContent = sessions.length;
+        document.getElementById('dash-saved-cnt').textContent = sessions.length;
+        renderSessionsTable();
+        if (selectedPin) {
+          const d = await fetch('/panel/session/' + selectedPin);
+          if (d.ok) { selectedDetail = await d.json(); renderReport(selectedDetail); }
+        }
+      } catch {}
+    }
+
+    async function generatePinAction() {
+      const label = document.getElementById('label-input').value.trim();
+      const game = document.getElementById('game-select').value;
+      const btn = document.getElementById('generate-btn');
+      btn.disabled = true;
+      try {
+        const r = await fetch('/panel/generate', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ label, game })
+        });
+        const data = await r.json();
+        if (!r.ok) { toast(data.error || 'Failed', 'danger'); return; }
+        generatedPin = data.pin;
+        document.getElementById('generated-pin-display').textContent = fmtPin(data.pin);
+        document.getElementById('active-exe-badge').textContent = `detect-${data.pin}.exe`;
+        document.getElementById('label-input').value = '';
+        toast(`Session PIN ${fmtPin(data.pin)} created`);
+        await refreshSessions();
+        await selectSession(data.pin);
+      } finally { btn.disabled = false; }
+    }
+
+    async function addCustomPin() {
+      const inp = document.getElementById('custom-pin-input');
+      const pin = inp.value.trim();
+      if (!/^\d{8}$/.test(pin)) { toast('PIN must be exactly 8 digits', 'danger'); return; }
+      const r = await fetch('/panel/generate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customPin: pin, label: document.getElementById('label-input').value.trim(), game: document.getElementById('game-select').value })
+      });
+      const data = await r.json();
+      if (!r.ok) { toast(data.error || 'Error', 'danger'); return; }
+      generatedPin = data.pin;
+      document.getElementById('generated-pin-display').textContent = fmtPin(data.pin);
+      document.getElementById('active-exe-badge').textContent = `detect-${data.pin}.exe`;
+      inp.value = '';
+      toast(`Registered PIN ${fmtPin(data.pin)}`);
+      await refreshSessions();
+      await selectSession(data.pin);
+    }
+
+    function copyGeneratedPin() {
+      if (!generatedPin) return toast('Generate a PIN first', 'danger');
+      navigator.clipboard.writeText(generatedPin).then(() => toast('Copied PIN ' + generatedPin));
+    }
+
+    async function loadBuilds() {
+      try {
+        const r = await fetch('/panel/builds');
+        if (!r.ok) return;
+        buildsCache = await r.json();
+        updateGameBuildBadge();
+        renderBuildsTable();
+      } catch {}
+    }
+
+    function updateGameBuildBadge() {
+      const game = document.getElementById('game-select').value;
+      const b = buildsCache.find(x => x.game === game);
+      const txt = document.getElementById('gbs-text');
+      const btn = document.getElementById('gbs-btn');
+      if (!b || !txt) return;
+      if (b.building) {
+        txt.innerHTML = `<span style="color:var(--warn)">Building detect-${esc(game)}.exe via xmake...</span>`;
+        btn.style.display = 'none';
+      } else if (b.ready) {
+        const mb = (b.sizeBytes / (1024 * 1024)).toFixed(1);
+        txt.innerHTML = `<span style="color:var(--accent)">● detect-${esc(game)}.exe ready (${mb} MB)</span>`;
+        btn.style.display = 'none';
+      } else {
+        txt.innerHTML = `<span style="color:var(--text-muted)">detect-${esc(game)}.exe not built yet</span>`;
+        btn.style.display = 'inline-flex';
+      }
+    }
+
+    function renderBuildsTable() {
+      const tb = document.getElementById('builds-tbody');
+      if (!tb) return;
+      tb.innerHTML = buildsCache.map(b => {
+        const st = b.building ? `<span class="badge info">Building...</span>`
+          : (b.ready ? `<span class="badge ok">Ready</span>` : `<span class="badge warn">Not Built</span>`);
+        const sz = b.ready ? `${(b.sizeBytes / (1024 * 1024)).toFixed(1)} MB` : '--';
+        const act = b.building ? `<button class="btn btn-secondary btn-sm" disabled>Building...</button>`
+          : `<button class="btn btn-secondary btn-sm" onclick="triggerBuild('${b.game}')">${b.ready ? 'Rebuild' : 'Build'}</button>`;
+        return `<tr>
+          <td style="color:var(--text);font-weight:600;text-transform:uppercase">${esc(b.game)}</td>
+          <td class="mono">detect-${esc(b.game)}.exe</td>
+          <td>${st}</td>
+          <td class="mono">${sz}</td>
+          <td>${act}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function triggerBuild(game) {
+      const r = await fetch('/panel/builds/' + game, { method: 'POST' });
+      const data = await r.json();
+      if (!r.ok) return toast(data.error || 'Build failed to start', 'danger');
+      toast(`Started building detect-${game}.exe...`);
+      loadBuilds();
+    }
+    function buildSelectedGame() { triggerBuild(document.getElementById('game-select').value); }
+
+    async function downloadExe(pinOverride) {
+      const pin = pinOverride || generatedPin;
+      if (!pin) return toast('Generate or select a session PIN first', 'danger');
+      const r = await fetch(`/panel/session/${pin}/download`, { method: 'HEAD' });
+      if (r.ok) {
+        const a = document.createElement('a');
+        a.href = `/panel/session/${pin}/download`;
+        a.download = `detect-${pin}.exe`;
+        a.click();
+        toast(`Downloading detect-${pin}.exe`);
+        return;
+      }
+      const errRes = await fetch(`/panel/session/${pin}/download`);
+      const err = await errRes.json().catch(() => ({}));
+      if (err.needsBuild && err.game) toast(`detect-${err.game}.exe is not built yet — click "Build Variant" first`, 'danger');
+      else toast(err.error || 'Download failed', 'danger');
+    }
+
+    document.getElementById('game-select').addEventListener('change', updateGameBuildBadge);
+
+    async function selectSession(pin) {
+      selectedPin = pin;
+      const r = await fetch('/panel/session/' + pin);
+      if (!r.ok) return;
+      selectedDetail = await r.json();
+      navigate('panel');
+      renderReport(selectedDetail);
+    }
+
+    async function simulateScan(clean) {
+      if (!selectedPin) return;
+      const r = await fetch(`/panel/session/${selectedPin}/simulate`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clean })
+      });
+      if (r.ok) toast(`Running ${clean ? 'clean' : 'flagged'} simulation...`);
+      await refreshSessions();
+    }
+
+    async function deleteSession() {
+      if (!selectedPin || !confirm(`Delete session ${selectedPin}?`)) return;
+      await fetch('/panel/session/' + selectedPin, { method: 'DELETE' });
+      selectedPin = null; selectedDetail = null;
+      document.getElementById('report-container').style.display = 'none';
+      document.getElementById('report-empty').style.display = 'block';
+      toast('Session deleted');
+      await refreshSessions();
+    }
+
+    function exportSessionJson() {
+      if (!selectedDetail) return;
+      const blob = new Blob([JSON.stringify(selectedDetail, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `detect-scan-${selectedDetail.pin}.json`;
+      a.click();
+    }
+
+    function exportSessionPdf() {
+      if (!selectedDetail) return toast('Select a session first', 'danger');
+      const s = selectedDetail;
+      const logs = Array.isArray(s.logs) && s.logs.length ? s.logs : (Array.isArray(s.results) ? s.results : []);
+      const detCount = logs.filter(x => ['DETECTION', 'CRITICAL'].includes(String(x.type || '').toUpperCase())).length;
+      const warnCount = logs.filter(x => String(x.type || '').toUpperCase() === 'WARNING').length;
+      const infoCount = logs.filter(x => String(x.type || '').toUpperCase() === 'INFO').length;
+      const rowsHtml = logs.map(l => {
+        const t = String(l.type || 'INFO').toUpperCase();
+        const badgeColor = (t === 'DETECTION' || t === 'CRITICAL') ? '#dc2626' : (t === 'WARNING' ? '#d97706' : '#2563eb');
+        return `<tr>
+          <td style="font-weight:600;color:${badgeColor}">${esc(t)}</td>
+          <td>${esc(l.category || 'General')}</td>
+          <td>${esc(l.message)}${l.sha1 ? `<div style="font-family:monospace;font-size:11px;color:#6b7280;margin-top:2px">SHA-1: ${esc(l.sha1)}</div>` : ''}</td>
+          <td style="font-family:monospace;font-size:11px;white-space:nowrap">${esc(fmtTime(l.timestamp))}</td>
+        </tr>`;
+      }).join('') || `<tr><td colspan="4" style="text-align:center;color:#6b7280">No entries recorded</td></tr>`;
+
+      const win = window.open('', '_blank', 'width=940,height=780');
+      if (!win) return toast('Allow popups to export PDF', 'danger');
+      win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Detect Forensic Report - ${esc(s.pin)}</title>
+        <style>
+          body { font-family: 'Inter', -apple-system, sans-serif; color: #111827; margin: 36px; line-height: 1.5; }
+          .head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111827; padding-bottom: 14px; margin-bottom: 22px; }
+          .brand { font-size: 20px; font-weight: 700; } .brand span { color: #059669; }
+          .meta { font-family: monospace; font-size: 12px; color: #4b5563; text-align: right; }
+          .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
+          .kpi { border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; }
+          .kpi .k { font-size: 11px; text-transform: uppercase; color: #6b7280; font-weight: 600; }
+          .kpi .v { font-size: 26px; font-weight: 700; margin-top: 4px; }
+          table { width: 100%; border-collapse: collapse; font-size: 13px; }
+          th { text-align: left; background: #f9fafb; padding: 10px 12px; border-bottom: 1px solid #e5e7eb; font-size: 11px; text-transform: uppercase; color: #4b5563; }
+          td { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; vertical-align: top; }
+          @media print { body { margin: 18px; } }
+        </style></head><body>
+        <div class="head">
+          <div><div class="brand"><span>detect</span>.local — Forensic Scan Report</div><div style="font-size:13px;color:#4b5563;margin-top:4px">${esc(s.label || 'Verification Session')} · Game: ${esc((s.game || 'fivem').toUpperCase())}</div></div>
+          <div class="meta">PIN: ${esc(fmtPin(s.pin))}<br/>Scan: ${esc(fmtDT(s.createdAt))}<br/>Duration: ${esc(s.meta ? fmtDur(s.meta.elapsed_ms) : '--')}</div>
+        </div>
+        <div class="kpis">
+          <div class="kpi"><div class="k">Detections</div><div class="v" style="color:#dc2626">${detCount}</div></div>
+          <div class="kpi"><div class="k">Warnings</div><div class="v" style="color:#d97706">${warnCount}</div></div>
+          <div class="kpi"><div class="k">Information</div><div class="v">${infoCount}</div></div>
+          <div class="kpi"><div class="k">Total Entries</div><div class="v">${logs.length}</div></div>
+        </div>
+        <table><thead><tr><th>Severity</th><th>Category</th><th>Finding / Detail</th><th>Time</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+        <script>window.onload = () => { window.print(); };<\/script></body></html>`);
+      win.document.close();
+    }
+
+    function toggleSev(sev, btn) {
+      sevFilter[sev] = !sevFilter[sev];
+      btn.setAttribute('aria-pressed', String(sevFilter[sev]));
+      if (selectedDetail) renderReport(selectedDetail);
+    }
+
+    function renderReport(s) {
+      document.getElementById('report-empty').style.display = 'none';
+      document.getElementById('report-container').style.display = 'block';
+
+      const b = statusBadge(s);
+      document.getElementById('rep-game').textContent = (s.game || 'fivem').toUpperCase();
+      const stEl = document.getElementById('rep-status');
+      stEl.className = 'badge ' + b.cls; stEl.textContent = b.text;
+      document.getElementById('rep-pin').textContent = 'PIN ' + fmtPin(s.pin) + (s.label ? ' · ' + s.label : '');
+
+      const isWait = s.status === 'waiting';
+      document.getElementById('btn-sim-flagged').style.display = isWait ? 'inline-flex' : 'none';
+      document.getElementById('btn-sim-clean').style.display = isWait ? 'inline-flex' : 'none';
+
+      const liveCard = document.getElementById('live-progress-card');
+      if (s.status === 'scanning') {
+        liveCard.style.display = 'block';
+        document.getElementById('live-stage-text').textContent = `Stage ${s.stage || 1}/13 · ${s.stageMessage}`;
+        document.getElementById('live-pct').textContent = (s.progress || 0) + '%';
+        document.getElementById('live-fill').style.width = (s.progress || 0) + '%';
+      } else {
+        liveCard.style.display = 'none';
+      }
+
+      const logs = Array.isArray(s.logs) && s.logs.length ? s.logs : (Array.isArray(s.results) ? s.results : []);
+      const detCount = logs.filter(x => ['DETECTION', 'CRITICAL'].includes(String(x.type || '').toUpperCase())).length;
+      const warnCount = logs.filter(x => String(x.type || '').toUpperCase() === 'WARNING').length;
+      const infoCount = logs.filter(x => String(x.type || '').toUpperCase() === 'INFO').length;
+      const total = logs.length;
+
+      document.getElementById('v-detections').textContent = detCount;
+      document.getElementById('v-warnings').textContent = warnCount;
+      document.getElementById('v-info').textContent = infoCount;
+      document.getElementById('v-total').textContent = total;
+
+      const bar = document.getElementById('v-bar');
+      if (total === 0) {
+        bar.innerHTML = `<div class="xs-bar-seg clean" style="width:100%"></div>`;
+      } else {
+        bar.innerHTML =
+          `<div class="xs-bar-seg danger" style="width:${(detCount/total)*100}%"></div>` +
+          `<div class="xs-bar-seg warn" style="width:${(warnCount/total)*100}%"></div>` +
+          `<div class="xs-bar-seg info" style="width:${(infoCount/total)*100}%"></div>`;
+      }
+
+      document.getElementById('v-facts').innerHTML = `
+        <span>Scan<strong>${esc(fmtDT(s.createdAt))}</strong></span>
+        <span>Started<strong>${esc(fmtDT(s.startedAt))}</strong></span>
+        <span>Completed<strong>${esc(fmtDT(s.completedAt))}</strong></span>
+        <span>Duration<strong>${esc(s.meta ? fmtDur(s.meta.elapsed_ms) : '--')}</strong></span>
+        <span>Stage<strong>${s.stage || 0}/13</strong></span>
+        <span>Log Entries<strong>${s.logCount || total}</strong></span>
+      `;
+
+      const cats = [
+        { name: 'Cheats Found', sub: 'Known cheat software, loaders and injectors traced on this machine', primary: true },
+        { name: 'Key Indications', sub: 'Bypasses, tampering and anti-forensic activity', primary: false },
+        { name: 'Suspicious Files', sub: 'Unverified executables and Prefetch anomalies', primary: false },
+        { name: 'Devices Removed', sub: 'USB storage or hardware disconnected near scan time', primary: false },
+        { name: 'System Information', sub: 'OS build, uptime, and security posture', primary: false }
+      ];
+
+      const buckets = {};
+      cats.forEach(c => buckets[c.name] = []);
+      for (const item of logs) {
+        const t = String(item.type || 'INFO').toUpperCase();
+        const normSev = (t === 'CRITICAL' || t === 'DETECTION') ? 'DETECTION' : (t === 'WARNING' ? 'WARNING' : 'INFO');
+        if (!sevFilter[normSev]) continue;
+        let cat = item.category;
+        if (!cat || !buckets[cat]) {
+          cat = normSev === 'DETECTION' ? 'Cheats Found' : (normSev === 'WARNING' ? 'Key Indications' : 'System Information');
+        }
+        buckets[cat].push({ ...item, normSev, rawType: t });
+      }
+
+      document.getElementById('xs-jump').innerHTML = cats.map(c =>
+        `<button class="jump-pill" onclick="document.getElementById('sec-${c.name.replace(/\s+/g,'-')}').scrollIntoView({behavior:'smooth'})">
+          <span>${c.name}</span><span class="cnt">${buckets[c.name].length}</span>
+        </button>`
+      ).join('');
+
+      document.getElementById('xs-sections').innerHTML = cats.map(c => {
+        const items = buckets[c.name];
+        const rows = items.length ? items.map(it => {
+          const sevCls = it.normSev === 'DETECTION' ? 'danger' : (it.normSev === 'WARNING' ? 'warn' : 'info');
+          const badgeTxt = it.normSev === 'DETECTION' ? 'Detection' : (it.normSev === 'WARNING' ? 'Warning' : 'Info');
+          return `<div class="xs-item ${sevCls}">
+            <div>
+              <div class="xs-item-title">${esc(it.message)}</div>
+              ${it.sha1 ? `<div class="xs-item-detail">SHA-1: ${esc(it.sha1)}</div>` : ''}
+            </div>
+            <div class="xs-item-right">
+              <span class="xs-item-time">${fmtTime(it.timestamp)}</span>
+              <span class="badge ${sevCls}">${badgeTxt}</span>
+            </div>
+          </div>`;
+        }).join('') : `<div style="color:var(--accent);font-size:0.86rem;padding:6px 2px">✓ Nothing found in this category</div>`;
+
+        return `<div class="xs-section ${c.primary ? 'primary' : ''}" id="sec-${c.name.replace(/\s+/g,'-')}">
+          <div class="xs-sec-head" onclick="this.parentElement.classList.toggle('collapsed')">
+            <div class="xs-sec-left">
+              <h3>${c.name}</h3>
+              <span class="badge">${items.length}</span>
+              <span class="xs-sec-sub">${c.sub}</span>
+            </div>
+            <span style="color:var(--text-muted)">▾</span>
+          </div>
+          <div class="xs-sec-body">${rows}</div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderSessionsTable() {
+      const q = (document.getElementById('search-input').value || '').toLowerCase();
+      const rows = sessions.filter(s => !q || s.pin.includes(q) || (s.label || '').toLowerCase().includes(q));
+      const tb = document.getElementById('sessions-tbody');
+      if (!rows.length) {
+        tb.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:30px;color:var(--text-muted)">No saved sessions found.</td></tr>`;
+        return;
+      }
+      tb.innerHTML = rows.map(s => {
+        const b = statusBadge(s);
+        return `<tr onclick="selectSession('${s.pin}')">
+          <td class="mono" style="color:var(--text);font-weight:600">${fmtPin(s.pin)}</td>
+          <td>${esc(s.label || 'Untitled')}</td>
+          <td><span class="badge">${esc(s.game || 'fivem')}</span></td>
+          <td><span class="badge ${b.cls}">${b.text}</span></td>
+          <td class="mono">${s.detectionCount || 0}</td>
+          <td class="mono">${s.stage || 0}/13</td>
+          <td class="mono">${fmtDT(s.createdAt)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function loadStrings() {
+      const r = await fetch('/panel/strings');
+      if (!r.ok) return;
+      const list = await r.json();
+      document.getElementById('sb-strings-count').textContent = list.length;
+      const empty = document.getElementById('strings-empty');
+      const tbl = document.getElementById('strings-table');
+      if (!list.length) { empty.style.display = 'block'; tbl.style.display = 'none'; return; }
+      empty.style.display = 'none'; tbl.style.display = 'table';
+      document.getElementById('strings-tbody').innerHTML = list.map(s => `
+        <tr>
+          <td>${esc(s.process)}</td>
+          <td><span class="badge">${esc(s.kind)}</span></td>
+          <td class="mono" style="color:var(--text)">${esc(s.value)}</td>
+          <td><button class="btn btn-danger btn-sm" onclick="deleteCustomString('${s.id}')">Remove</button></td>
+        </tr>
+      `).join('');
+    }
+    async function addCustomString() {
+      const proc = document.getElementById('str-process').value;
+      const kind = document.getElementById('str-kind').value;
+      const val = document.getElementById('str-value').value.trim();
+      if (!val) return toast('Enter a string or hash value', 'danger');
+      const r = await fetch('/panel/strings', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ process: proc, kind, value: val })
+      });
+      if (r.ok) { document.getElementById('str-value').value = ''; toast('Custom string added'); loadStrings(); }
+    }
+    async function deleteCustomString(id) {
+      await fetch('/panel/strings/' + id, { method: 'DELETE' });
+      toast('Removed custom string');
+      loadStrings();
+    }
+
+    async function loadYara() {
+      const r = await fetch('/panel/yara');
+      if (!r.ok) return;
+      yaraRules = await r.json();
+      renderYaraList();
+      if (yaraRules.length && !activeYaraId) selectYara(yaraRules[0].id);
+    }
+    function renderYaraList() {
+      document.getElementById('yara-list').innerHTML = yaraRules.map(r =>
+        `<div class="rule-item ${r.id === activeYaraId ? 'active' : ''}" onclick="selectYara('${r.id}')"><span class="mono">${esc(r.name)}</span></div>`
+      ).join('') || `<div style="padding:12px;color:var(--text-muted)">No rules</div>`;
+    }
+    function selectYara(id) {
+      activeYaraId = id;
+      const r = yaraRules.find(x => x.id === id);
+      if (r) { document.getElementById('yara-name').value = r.name; document.getElementById('yara-content').value = r.content; }
+      renderYaraList();
+    }
+    function newYaraRule() {
+      activeYaraId = null;
+      document.getElementById('yara-name').value = 'New_Detection_Rule';
+      document.getElementById('yara-content').value = 'rule New_Detection_Rule {\n    strings:\n        $a = "suspicious_string" ascii\n    condition:\n        $a\n}';
+      renderYaraList();
+    }
+    async function saveYaraRule() {
+      const name = document.getElementById('yara-name').value.trim();
+      const content = document.getElementById('yara-content').value;
+      if (!name || !content) return toast('Name and rule content required', 'danger');
+      const r = await fetch('/panel/yara', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: activeYaraId, name, content })
+      });
+      if (r.ok) { const saved = await r.json(); activeYaraId = saved.id; toast('YARA rule saved'); loadYara(); }
+    }
+    async function deleteYaraRule() {
+      if (!activeYaraId) return;
+      await fetch('/panel/yara/' + activeYaraId, { method: 'DELETE' });
+      activeYaraId = null; toast('YARA rule deleted'); loadYara();
+    }
+
+    async function loadTheme() {
+      const r = await fetch('/panel/theme');
+      if (!r.ok) return;
+      const t = await r.json();
+      document.getElementById('th-title').value = t.title || 'Detect Scanner';
+      document.getElementById('th-accent').value = t.accent || '#23ee75';
+      document.getElementById('th-bg').value = t.bg || '#0a0c0b';
+      document.getElementById('th-card').value = t.bg_card || '#151918';
+      document.getElementById('th-fg').value = t.fg || '#e6ebe8';
+      document.getElementById('th-danger').value = t.danger || '#f4525c';
+      updateThemePreview();
+    }
+    function updateThemePreview() {
+      const box = document.getElementById('theme-preview');
+      const card = document.getElementById('tp-card');
+      const btn = document.getElementById('tp-btn');
+      box.style.background = document.getElementById('th-bg').value;
+      box.style.color = document.getElementById('th-fg').value;
+      card.style.background = document.getElementById('th-card').value;
+      card.style.border = '1px solid rgba(255,255,255,0.08)';
+      document.getElementById('tp-title').textContent = document.getElementById('th-title').value || 'Detect Scanner';
+      btn.style.background = document.getElementById('th-accent').value;
+      btn.style.color = '#06100a';
+    }
+    async function saveTheme() {
+      const payload = {
+        title: document.getElementById('th-title').value,
+        accent: document.getElementById('th-accent').value,
+        bg: document.getElementById('th-bg').value,
+        bg_card: document.getElementById('th-card').value,
+        fg: document.getElementById('th-fg').value,
+        danger: document.getElementById('th-danger').value
+      };
+      const r = await fetch('/panel/theme', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (r.ok) toast('Scanner theme saved & live');
+    }
+
+    async function runSmokeTest() {
+      const btn = document.getElementById('btn-smoke');
+      const out = document.getElementById('smoke-output');
+      btn.disabled = true; out.textContent = 'Running panel_smoke_test.js...';
+      try {
+        const r = await fetch('/panel/tools/smoke-test', { method: 'POST' });
+        const data = await r.json();
+        out.textContent = data.output || '(no output)';
+        toast(data.ok ? 'Smoke test passed' : 'Smoke test failed', data.ok ? 'ok' : 'danger');
+        await refreshSessions();
+      } catch {
+        out.textContent = 'Failed to run smoke test';
+      } finally { btn.disabled = false; }
+    }
+
+    document.getElementById('custom-pin-input').addEventListener('input', function () {
+      this.value = this.value.replace(/\D/g, '').slice(0, 8);
+    });
+
+    (async function init() {
+      navigate(window.location.pathname);
+      await Promise.all([refreshSessions(), loadStrings(), loadYara(), loadTheme(), loadBuilds()]);
+      if (sessions.length && !selectedPin) selectSession(sessions[0].pin);
+      setInterval(refreshSessions, 2500);
+      setInterval(loadBuilds, 5000);
+    })();
+  </script>
+</body>
+</html>
