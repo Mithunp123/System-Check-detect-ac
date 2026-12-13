@@ -27,6 +27,7 @@
 
 # Executables
 *.exe
+!panel/binaries/*.exe
 *.out
 *.app
 

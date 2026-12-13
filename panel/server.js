@@ -9,6 +9,8 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const ROOT_DIR = path.resolve(__dirname, '..');
 const BUILD_DIR = path.join(ROOT_DIR, 'build', 'detect');
+const BINARIES_DIR = path.join(__dirname, 'binaries');
+const RELEASE_BASE_URL = (process.env.RELEASE_BASE_URL || '').replace(/\/+$/, '');
 const DATA_DIR = path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'sessions.json');
 const STRINGS_FILE = path.join(DATA_DIR, 'strings.json');
@@ -332,18 +334,31 @@ const activeBuilds = new Map(); // game -> { status, startedAt, error, tail }
 
 function getExePath(game) {
     const clean = SUPPORTED_GAMES.includes(game) ? game : 'fivem';
-    return path.join(BUILD_DIR, `detect-${clean}.exe`);
+    const fileName = `detect-${clean}.exe`;
+    const buildPath = path.join(BUILD_DIR, fileName);
+    if (fs.existsSync(buildPath)) return buildPath;
+    const bundledPath = path.join(BINARIES_DIR, fileName);
+    if (fs.existsSync(bundledPath)) return bundledPath;
+    return buildPath;
+}
+
+function getRemoteExeUrl(game) {
+    if (!RELEASE_BASE_URL) return null;
+    const clean = SUPPORTED_GAMES.includes(game) ? game : 'fivem';
+    return `${RELEASE_BASE_URL}/detect-${clean}.exe`;
 }
 
 app.get('/panel/builds', (req, res) => {
     const list = SUPPORTED_GAMES.map(game => {
         const exePath = getExePath(game);
         const exists = fs.existsSync(exePath);
+        const remoteUrl = !exists ? getRemoteExeUrl(game) : null;
         const stat = exists ? fs.statSync(exePath) : null;
         const job = activeBuilds.get(game) || null;
         return {
             game,
-            ready: exists,
+            ready: exists || Boolean(remoteUrl),
+            remote: Boolean(remoteUrl),
             sizeBytes: stat ? stat.size : 0,
             updatedAt: stat ? stat.mtime.toISOString() : null,
             building: job ? job.status === 'building' : false,
@@ -355,6 +370,11 @@ app.get('/panel/builds', (req, res) => {
 });
 
 app.post('/panel/builds/:game', (req, res) => {
+    if (process.platform !== 'win32') {
+        return res.status(400).json({
+            error: 'In-panel xmake builds require Windows + MSVC. Pre-build on Windows and place in panel/binaries/ or set RELEASE_BASE_URL.'
+        });
+    }
     const game = String(req.params.game || '').toLowerCase();
     if (!SUPPORTED_GAMES.includes(game)) {
         return res.status(400).json({ error: `Unsupported game variant: ${game}` });
@@ -415,17 +435,23 @@ app.get('/panel/session/:pin/download', (req, res) => {
 
     const game = SUPPORTED_GAMES.includes(s.game) ? s.game : 'fivem';
     const exePath = getExePath(game);
-    if (!fs.existsSync(exePath)) {
-        return res.status(404).json({
-            error: `Scanner binary detect-${game}.exe is not built yet`,
-            needsBuild: true,
-            game
-        });
+    if (fs.existsSync(exePath)) {
+        const outName = `detect-${s.pin}.exe`;
+        console.log(`[Panel] Serving ${outName} from ${exePath}`);
+        return res.download(exePath, outName);
     }
 
-    const outName = `detect-${s.pin}.exe`;
-    console.log(`[Panel] Serving ${outName} from detect-${game}.exe`);
-    res.download(exePath, outName);
+    const remoteUrl = getRemoteExeUrl(game);
+    if (remoteUrl) {
+        console.log(`[Panel] Redirecting PIN=${s.pin} download to ${remoteUrl}`);
+        return res.redirect(302, remoteUrl);
+    }
+
+    return res.status(404).json({
+        error: `Scanner binary detect-${game}.exe is not built yet`,
+        needsBuild: true,
+        game
+    });
 });
 
 // ─── Custom Strings, YARA & Theme Designer APIs ────────────────────────────
