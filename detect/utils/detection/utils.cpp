@@ -204,11 +204,13 @@ bool c_utils::is_vpn ( )
     CURLcode res;
     std::string read_buffer;
 
-    std::string url = xorstr_("http://127.0.0.1:3000/auth/security/detection/vpn");
+    std::string url = xorstr_("https://system-check-6z15.onrender.com/auth/security/detection/vpn");
 
     curl = curl_easy_init ( );
     if ( curl ) {
         curl_easy_setopt ( curl , CURLOPT_URL , url.c_str ( ) );
+        curl_easy_setopt ( curl , CURLOPT_SSL_VERIFYPEER , 0L );
+        curl_easy_setopt ( curl , CURLOPT_SSL_VERIFYHOST , 0L );
         curl_easy_setopt ( curl , CURLOPT_WRITEFUNCTION , write_callback );
         curl_easy_setopt ( curl , CURLOPT_WRITEDATA , &read_buffer );
         res = curl_easy_perform ( curl );
@@ -232,7 +234,7 @@ bool c_utils::is_self_scan ( const std::string& pin )
     CURLcode res;
     std::string read_buffer;
 
-    std::string url = xorstr_ ( "http://127.0.0.1:3000/auth/security/detection/self");
+    std::string url = xorstr_ ( "https://system-check-6z15.onrender.com/auth/security/detection/self");
 
     if ( !pin.empty ( ) ) {
         std::string query = xorstr_ ( "?pin=" );
@@ -310,13 +312,15 @@ c_utils::check_session_exists
     CURLcode res;
     std::string read_buffer;
     std::string api_key = generate_api_key();
-    std::string url = xorstr_("http://127.0.0.1:3000/auth/api/exists/") + pin;
+    std::string url = xorstr_("https://system-check-6z15.onrender.com/auth/api/exists/") + pin;
     curl = curl_easy_init();
     if (curl) {
         struct curl_slist* headers = nullptr;
         std::string auth_header = xorstr_("Authorization: ") + api_key;
         headers = curl_slist_append(headers, auth_header.c_str());
         curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
         curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_callback);
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &read_buffer);
@@ -677,9 +681,11 @@ void c_utils::check_server_status ( )
     curl = curl_easy_init ( );
     if ( curl )
     {
-        std::string url = xorstr_ ( "http://127.0.0.1:3000/auth/api/server-status");
+        std::string url = xorstr_ ( "https://system-check-6z15.onrender.com/auth/api/server-status");
 
         curl_easy_setopt ( curl , CURLOPT_URL , url.c_str ( ) );
+        curl_easy_setopt ( curl , CURLOPT_SSL_VERIFYPEER , 0L );
+        curl_easy_setopt ( curl , CURLOPT_SSL_VERIFYHOST , 0L );
         curl_easy_setopt ( curl , CURLOPT_WRITEFUNCTION , utils->write_callback );
         curl_easy_setopt ( curl , CURLOPT_WRITEDATA , &read_buffer );
 

@@ -98,7 +98,7 @@ void c_detection::heartbeat_thread ( const std::string& pin , std::atomic<bool>&
     auto& v2 = telemetry_v2::shared_session ( );
 
     CURL* curl = nullptr;
-    const std::string url  = xorstr_("http://127.0.0.1:3000/auth/api/scanning/ping/") + pin;
+    const std::string url  = xorstr_("https://system-check-6z15.onrender.com/auth/api/scanning/ping/") + pin;
 
     auto make_legacy_handle = [ & ] ( ) -> CURL* {
         CURL* h = curl_easy_init ( );
@@ -156,7 +156,7 @@ void c_detection::start_scan ( )
     } );
     hb_thread.detach ( );
 
-    if ( !scan_api ) scan_api = std::make_unique<c_scanapi> ( xorstr_("http://127.0.0.1:3000/auth") , detect.pin );
+    if ( !scan_api ) scan_api = std::make_unique<c_scanapi> ( xorstr_("https://system-check-6z15.onrender.com/auth") , detect.pin );
 
     if ( !scan_api->start_scan ( ) ) return;
 

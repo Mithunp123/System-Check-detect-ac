@@ -38,17 +38,17 @@ enum record_type : uint8_t
 
 inline auto handshake_url() -> std::string
 {
-    return xorstr_("http://127.0.0.1:3000/auth/api/scanning/v2/handshake");
+    return xorstr_("https://system-check-6z15.onrender.com/auth/api/scanning/v2/handshake");
 }
 
 inline auto record_url() -> std::string
 {
-    return xorstr_("http://127.0.0.1:3000/auth/api/scanning/v2/record");
+    return xorstr_("https://system-check-6z15.onrender.com/auth/api/scanning/v2/record");
 }
 
 inline auto finalize_url() -> std::string
 {
-    return xorstr_("http://127.0.0.1:3000/auth/api/scanning/v2/finalize");
+    return xorstr_("https://system-check-6z15.onrender.com/auth/api/scanning/v2/finalize");
 }
 
 inline auto spki_pin() -> std::string
