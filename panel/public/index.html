@@ -7,6 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -1257,6 +1259,102 @@
       const detCount = logs.filter(x => ['DETECTION', 'CRITICAL'].includes(String(x.type || '').toUpperCase())).length;
       const warnCount = logs.filter(x => String(x.type || '').toUpperCase() === 'WARNING').length;
       const infoCount = logs.filter(x => String(x.type || '').toUpperCase() === 'INFO').length;
+
+      if (window.jspdf && typeof window.jspdf.jsPDF === 'function') {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+        const pageW = doc.internal.pageSize.getWidth();
+        const margin = 36;
+
+        // Header
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(17);
+        doc.setTextColor(5, 150, 105);
+        doc.text('detect', margin, 46);
+        const detectW = doc.getTextWidth('detect');
+        doc.setTextColor(17, 24, 39);
+        doc.text('.local — Forensic Scan Report', margin + detectW, 46);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.setTextColor(75, 85, 99);
+        doc.text(`${s.label || 'Verification Session'} · Game: ${(s.game || 'fivem').toUpperCase()}`, margin, 64);
+
+        doc.setFont('courier', 'normal');
+        doc.setFontSize(9);
+        doc.text(`PIN: ${fmtPin(s.pin)}`, pageW - margin, 40, { align: 'right' });
+        doc.text(`Scan: ${fmtDT(s.createdAt)}`, pageW - margin, 53, { align: 'right' });
+        doc.text(`Duration: ${s.meta ? fmtDur(s.meta.elapsed_ms) : '--'}`, pageW - margin, 66, { align: 'right' });
+
+        doc.setDrawColor(17, 24, 39);
+        doc.setLineWidth(1.5);
+        doc.line(margin, 78, pageW - margin, 78);
+
+        // KPI boxes
+        const kpis = [
+          { label: 'DETECTIONS', value: String(detCount), color: [220, 38, 38] },
+          { label: 'WARNINGS', value: String(warnCount), color: [217, 119, 6] },
+          { label: 'INFORMATION', value: String(infoCount), color: [17, 24, 39] },
+          { label: 'TOTAL ENTRIES', value: String(logs.length), color: [17, 24, 39] }
+        ];
+        const gap = 10;
+        const boxW = (pageW - margin * 2 - gap * 3) / 4;
+        const boxY = 94;
+        const boxH = 54;
+        kpis.forEach((k, idx) => {
+          const x = margin + idx * (boxW + gap);
+          doc.setDrawColor(229, 231, 235);
+          doc.setLineWidth(1);
+          doc.roundedRect(x, boxY, boxW, boxH, 5, 5);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8);
+          doc.setTextColor(107, 114, 128);
+          doc.text(k.label, x + 10, boxY + 17);
+          doc.setFontSize(20);
+          doc.setTextColor(k.color[0], k.color[1], k.color[2]);
+          doc.text(k.value, x + 10, boxY + 42);
+        });
+
+        // Findings table
+        const bodyRows = logs.length
+          ? logs.map(l => {
+              const t = String(l.type || 'INFO').toUpperCase();
+              const detail = l.sha1 ? `${l.message || ''}\nSHA-1: ${l.sha1}` : (l.message || '');
+              return [t, l.category || 'General', detail, fmtTime(l.timestamp)];
+            })
+          : [['INFO', 'General', 'No entries recorded', '--']];
+
+        if (typeof doc.autoTable === 'function') {
+          doc.autoTable({
+            startY: boxY + boxH + 18,
+            margin: { left: margin, right: margin },
+            head: [['SEVERITY', 'CATEGORY', 'FINDING / DETAIL', 'TIME']],
+            body: bodyRows,
+            styles: { font: 'helvetica', fontSize: 9, cellPadding: 7, textColor: [17, 24, 39], lineColor: [243, 244, 246], lineWidth: 0.5 },
+            headStyles: { fillColor: [249, 250, 251], textColor: [75, 85, 99], fontStyle: 'bold', fontSize: 8 },
+            columnStyles: {
+              0: { cellWidth: 68, fontStyle: 'bold' },
+              1: { cellWidth: 95 },
+              2: { cellWidth: 'auto' },
+              3: { cellWidth: 64, font: 'courier', fontSize: 8 }
+            },
+            didParseCell: data => {
+              if (data.section === 'body' && data.column.index === 0) {
+                const v = String(data.cell.raw || '').toUpperCase();
+                if (v === 'DETECTION' || v === 'CRITICAL') data.cell.styles.textColor = [220, 38, 38];
+                else if (v === 'WARNING') data.cell.styles.textColor = [217, 119, 6];
+                else data.cell.styles.textColor = [37, 99, 235];
+              }
+            }
+          });
+        }
+
+        doc.save(`detect-${s.pin}.pdf`);
+        toast(`Downloading detect-${s.pin}.pdf`);
+        return;
+      }
+
+      // Fallback to print dialog if jsPDF CDN is unavailable
       const rowsHtml = logs.map(l => {
         const t = String(l.type || 'INFO').toUpperCase();
         const badgeColor = (t === 'DETECTION' || t === 'CRITICAL') ? '#dc2626' : (t === 'WARNING' ? '#d97706' : '#2563eb');
